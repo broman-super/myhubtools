@@ -38,7 +38,7 @@ const S = {
   reminders: [{ nama: 'R1', mulai: '2026-02-04' }]
 };
 
-const NAMES = ['pad', 'dateStr', 'normDate', 'formatShortDate', 'esc', 'isCampaignLike', 'hexToRgbArr', 'sortByUrutan', 'normalizeAll_', 'getWeekNumber', 'shareSlugFromHash'];
+const NAMES = ['pad', 'dateStr', 'normDate', 'formatShortDate', 'esc', 'isCampaignLike', 'hexToRgbArr', 'sortByUrutan', 'normalizeAll_', 'getWeekNumber', 'shareSlugFromHash', 'descHtml_', 'descPlain_'];
 const code = NAMES.map(n => extractFn(src, n)).join('\n');
 const f = new Function('MONTHS_ID', 'CHANNELS', 'S', code + '\nreturn { ' + NAMES.join(', ') + ' };')(MONTHS_ID, CHANNELS, S);
 
@@ -85,6 +85,14 @@ eq(f.shareSlugFromHash('#productive/planner'), '', 'shareSlugFromHash hash tool 
 eq(f.shareSlugFromHash(''), '', 'shareSlugFromHash kosong');
 eq(f.shareSlugFromHash('#ss-Campaign'), '', 'shareSlugFromHash huruf besar ditolak');
 eq(f.shareSlugFromHash('#ss-a b'), '', 'shareSlugFromHash spasi ditolak');
+
+// descHtml_ / descPlain_: format ringan deskripsi (tebal, miring, list, panah)
+eq(f.descHtml_('**tebal** dan *miring*'), '<strong>tebal</strong> dan <em>miring</em>', 'descHtml_ tebal + miring');
+eq(f.descHtml_('<img src=x onerror=alert(1)>'), '&lt;img src=x onerror=alert(1)&gt;', 'descHtml_ escape XSS');
+eq(f.descHtml_('20*30*40'), '20*30*40', 'descHtml_ ukuran bertanda kali tidak jadi miring');
+eq(f.descHtml_('  * item'), '  \u2022 item', 'descHtml_ list berspasi depan jadi titik');
+eq(f.descPlain_('**tebal** *miring*'), 'tebal miring', 'descPlain_ buang marker');
+eq(f.descPlain_('20*30*40'), '20*30*40', 'descPlain_ ukuran bertanda kali utuh');
 
 console.log((fail ? 'FAIL' : 'OK') + ': ' + pass + ' pass, ' + fail + ' fail — ' + NAMES.length + ' fungsi diekstrak dari taskschedule.html');
 process.exit(fail ? 1 : 0);
