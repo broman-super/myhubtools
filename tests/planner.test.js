@@ -38,7 +38,7 @@ const S = {
   reminders: [{ nama: 'R1', mulai: '2026-02-04' }]
 };
 
-const NAMES = ['pad', 'dateStr', 'normDate', 'formatShortDate', 'esc', 'isCampaignLike', 'hexToRgbArr', 'sortByUrutan', 'normalizeAll_', 'getWeekNumber', 'shareSlugFromHash', 'descHtml_', 'descPlain_'];
+const NAMES = ['pad', 'dateStr', 'normDate', 'formatShortDate', 'esc', 'isCampaignLike', 'hexToRgbArr', 'sortByUrutan', 'normalizeAll_', 'getWeekNumber', 'shareSlugFromHash', 'descHtml_', 'descPlain_', 'taskAgeDays_'];
 const code = NAMES.map(n => extractFn(src, n)).join('\n');
 const f = new Function('MONTHS_ID', 'CHANNELS', 'S', code + '\nreturn { ' + NAMES.join(', ') + ' };')(MONTHS_ID, CHANNELS, S);
 
@@ -93,6 +93,17 @@ eq(f.descHtml_('20*30*40'), '20*30*40', 'descHtml_ ukuran bertanda kali tidak ja
 eq(f.descHtml_('  * item'), '  \u2022 item', 'descHtml_ list berspasi depan jadi titik');
 eq(f.descPlain_('**tebal** *miring*'), 'tebal miring', 'descPlain_ buang marker');
 eq(f.descPlain_('20*30*40'), '20*30*40', 'descPlain_ ukuran bertanda kali utuh');
+
+// taskAgeDays_: usia task dari tanggal mulai (tanggal lokal, bukan UTC string)
+const _now = new Date();
+function _isoOffset(offset) {
+  const d = new Date(_now.getFullYear(), _now.getMonth(), _now.getDate() + offset);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+eq(f.taskAgeDays_(_isoOffset(-30)), 30, 'taskAgeDays_ 30 hari');
+eq(f.taskAgeDays_(_isoOffset(0)), 0, 'taskAgeDays_ hari ini');
+eq(f.taskAgeDays_(_isoOffset(5)), -5, 'taskAgeDays_ tanggal masa depan negatif');
+eq(f.taskAgeDays_(''), null, 'taskAgeDays_ tanpa tanggal');
 
 console.log((fail ? 'FAIL' : 'OK') + ': ' + pass + ' pass, ' + fail + ' fail — ' + NAMES.length + ' fungsi diekstrak dari taskschedule.html');
 process.exit(fail ? 1 : 0);

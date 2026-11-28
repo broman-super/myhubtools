@@ -192,6 +192,7 @@
     <script src="src/core/router.js"></script>
     <script src="src/core/theme-manager.js"></script>
     <script src="src/components/tool-card.js"></script>
+    <script src="assets/vendor/lenis-1.3.29.min.js"></script>
     <script src="src/app.js"></script>
     <script>
     if ('serviceWorker' in navigator) {
@@ -202,6 +203,75 @@
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () {});
     }
     </script>
+    <script>
+    // Scroll halus (Lenis). Hub: #dashboard-view. Tool: dokumennya sendiri di dalam
+    // iframe same-origin — Lenis dimuat ke dokumen itu agar scroll tool ikut halus.
+    // allowNestedScroll: area scroll di dalam tool (mis. timeline) tetap native.
+    // Catatan: selalu aktif; prefers-reduced-motion sengaja tidak dipakai (pilihan produk).
+    (function () {
+      if (!window.Lenis) return;
+
+      var dash = document.getElementById('dashboard-view');
+      if (dash) new Lenis({ wrapper: dash, content: dash, autoRaf: true, lerp: 0.1, allowNestedScroll: true });
+
+      var frame = document.getElementById('main-frame');
+      if (!frame) return;
+      var libUrl = new URL('assets/vendor/lenis-1.3.29.min.js', location.href).href;
+
+      // Tool yang scroll-nya bukan window: pakai penanda data-lenis-scroll, atau
+      // deteksi container utama yang benar-benar menggulir (main/.app/.content).
+      function pickScrollRoot(d) {
+        var w = d.defaultView;
+        var se = d.scrollingElement || d.documentElement;
+        if (se.scrollHeight > se.clientHeight + 4) return null; // window yang scroll
+        var best = null, bestDiff = 24;
+        var nodes = d.querySelectorAll('main, [role="main"], .main, .app, #app, .content, .container, .page, [data-scroll]');
+        for (var i = 0; i < nodes.length; i++) {
+          var n = nodes[i], cs = w.getComputedStyle(n);
+          if (!/auto|scroll/.test(cs.overflowY)) continue;
+          if (cs.position === 'fixed' || cs.position === 'sticky') continue;
+          var r = n.getBoundingClientRect();
+          if (r.width < 240 || r.height < 200) continue;
+          var diff = n.scrollHeight - n.clientHeight;
+          if (diff > bestDiff) { bestDiff = diff; best = n; }
+        }
+        return best;
+      }
+
+      function boot(w, d) {
+        if (!w || !w.Lenis || w.__lenis) return;
+        var target = d.querySelector('[data-lenis-scroll]') || pickScrollRoot(d);
+        try {
+          var s = d.createElement('script');
+          w.__lenisTarget = target || null;
+          s.textContent = 'var el=window.__lenisTarget;delete window.__lenisTarget;'
+            + 'window.__lenis=new Lenis(el?{wrapper:el,content:el,autoRaf:true,lerp:0.1,allowNestedScroll:true}'
+            + ':{autoRaf:true,lerp:0.1,allowNestedScroll:true});';
+          (d.body || d.head || d.documentElement).appendChild(s);
+        } catch (e) {
+          console.warn('Lenis: gagal init di dokumen tool', e);
+        }
+      }
+
+      function initFrame() {
+        var d;
+        try { d = frame.contentDocument; } catch (e) { return; } // iframe lintas-origin: pakai scroll native
+        if (!d || !d.documentElement || d.readyState !== 'complete') return;
+        if (d.documentElement.hasAttribute('data-lenis')) return;
+        d.documentElement.setAttribute('data-lenis', '');
+        if (frame.contentWindow && frame.contentWindow.Lenis) { boot(frame.contentWindow, d); return; }
+        var s = d.createElement('script');
+        s.src = libUrl;
+        s.onload = function () { boot(frame.contentWindow, d); };
+        s.onerror = function () { console.warn('Lenis: gagal memuat pustaka di dokumen tool'); };
+        (d.head || d.documentElement).appendChild(s);
+      }
+
+      frame.addEventListener('load', initFrame);
+      initFrame();
+    })();
+    </script>
+
     <script>
     (function () {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;

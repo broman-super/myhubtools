@@ -84,6 +84,14 @@ Bug di `gas/code-taskschedule.gs` ini pernah terjadi dan sudah fixed:
 - Mode pilih hidup di `S.selectMode`/`S.selectedIds`; `selectTask()` wajib tetap punya cabang `if (S.selectMode) { pickRow(id); return; }`. Baris harus merender `.pick-box` dan kelas `.picked` saat mode aktif.
 - Undo hapus massal memakai `_pendingBulkRestore` → `undoBulkDelete()` menyimpan ulang salinan dengan **id yang sama** (`saveTask`); backend menambah baris baru bila id tidak ketemu, jadi id tidak boleh diubah saat restore.
 
+### 3.7 Timeline: label sticky, deskripsi berformat, usia task (2026-11)
+- `.timeline-row` dan `.timeline-header-row` memakai **flex**, bukan grid. Dengan grid, `position: sticky` pada label terkurung selebar kolomnya sehingga tidak bisa menempel saat digeser. Track body lebarnya `calc(var(--tl-days) * var(--tl-day-w))` — jangan dikembalikan ke `1fr`.
+- `#tl-label-drag` digeser `translateX(scrollLeft)` oleh listener scroll; tanpa itu handle ketinggalan di posisi awal saat timeline digulir.
+- Auto-fit lebar hari memakai minimum **30px** (`getTimelineDayWidth`). Turun lagi membuat header "MIN/SEN" bertumpuk di layar sempit.
+- Deskripsi disimpan sebagai teks biasa (`**tebal**`, `*miring*`, `->`, `* ` list). Tampilkan lewat `descHtml_()`, bukan `esc()` langsung — kalau tidak, marker muncul mentah. Tooltip memakai `descPlain_()`.
+- Badge Event/Reminder = yang akan datang; Reminder wajib `date >= todayStr()` dan belum selesai, sementara tab "Tertunda" tetap menampilkan yang terlewat (`isReminderPending_`).
+- Usia task (`taskAgeDays_`) hanya dirender untuk task belum selesai dan usia ≥ 1 hari.
+
 ---
 
 ## 4. Flow Data (ringkas)

@@ -1,5 +1,5 @@
 // src/sw.js - Service Worker for REYNAHUB offline caching
-const CACHE_NAME = 'reynahub-v22';
+const CACHE_NAME = 'reynahub-v23';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
@@ -10,7 +10,8 @@ const STATIC_ASSETS = [
   '/src/app.js',
   '/src/core/router.js',
   '/src/core/theme-manager.js',
-  '/src/components/tool-card.js'
+  '/src/components/tool-card.js',
+  '/assets/vendor/lenis-1.3.29.min.js'
 ];
 
 const OFFLINE_HTML = '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline — REYNAHUB</title><style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f8fafc;color:#0f172a;font:16px system-ui,sans-serif;padding:24px;text-align:center}h2{font-size:1.1rem;margin:0 0 6px}p{color:#64748b;margin:0;font-size:.9rem}</style></head><body><div><h2>Sedang offline</h2><p>Modul ini belum tersimpan di perangkat. Sambungkan internet lalu muat ulang.</p></div></body></html>';

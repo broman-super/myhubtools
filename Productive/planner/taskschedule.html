@@ -1047,7 +1047,6 @@ margin-bottom: 8px;
       #task-modal.open .modal { transform: translateY(0); }
       #task-modal .row-8-wrap { grid-template-columns: repeat(2, 1fr); }
       #task-modal .row-8-wrap .tgl4 { min-height: 44px; }
-      .desc-tool { width: 44px; height: 44px; }
       #task-modal .modal-x { width: 40px; height: 40px; }
     }
 
@@ -1350,8 +1349,8 @@ margin-bottom: 8px;
 
     /* Header row (day numbers) */
     .timeline-header-row {
-      display: grid;
-      grid-template-columns: var(--tl-label-w, 180px) repeat(var(--tl-days, 31), var(--tl-day-w, 40px));
+      display: flex;
+      min-width: max-content;
       position: sticky;
       top: 0;
       z-index: 20;
@@ -1360,6 +1359,11 @@ margin-bottom: 8px;
     }
 
     .tl-corner {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      flex: 0 0 var(--tl-label-w, 180px);
+      background: var(--bg);
       width: var(--tl-label-w, 180px);
       min-width: var(--tl-label-w, 180px);
       box-sizing: border-box;
@@ -1373,8 +1377,10 @@ margin-bottom: 8px;
     }
 
     .tl-day-header {
+      flex: 0 0 var(--tl-day-w, 40px);
       width: var(--tl-day-w, 40px);
       min-width: var(--tl-day-w, 40px);
+      box-sizing: border-box;
       text-align: center;
       font-size: 11px;
       font-weight: 700;
@@ -1423,8 +1429,8 @@ background: var(--danger-light);
 
     /* Body rows */
     .timeline-row {
-      display: grid;
-      grid-template-columns: var(--tl-label-w, 180px) 1fr;
+      display: flex;
+      min-width: max-content;
       min-height: 32px;
       border-bottom: 1px solid color-mix(in srgb, var(--border) 40%, transparent);
     }
@@ -1437,6 +1443,10 @@ background: var(--danger-light);
     }
 
     .timeline-row-label {
+      position: sticky;
+      left: 0;
+      z-index: 6;
+      flex: 0 0 var(--tl-label-w, 180px);
       width: var(--tl-label-w, 180px);
       min-width: var(--tl-label-w, 180px);
       /* content-box bikin kotak label 20px lebih lebar dari track grid → judul menembus pemisah */
@@ -1483,6 +1493,8 @@ background: var(--danger-light);
     }
 
     .timeline-row-track {
+      flex: 0 0 calc(var(--tl-days, 31) * var(--tl-day-w, 40px));
+      width: calc(var(--tl-days, 31) * var(--tl-day-w, 40px));
       position: relative;
       min-height: 30px;
       display: flex;
@@ -1740,19 +1752,16 @@ color: var(--accent-ink);
     }
 
     @media (max-width: 650px) {
-      .timeline-row {
-        grid-template-columns: 140px 1fr;
-      }
+      .timeline-scroll-x { --tl-label-w: 140px !important; }
       .timeline-row-label {
+        flex: 0 0 140px;
         width: 140px;
         min-width: 140px;
         font-size: 11px;
         padding: 4px 8px;
       }
-      .timeline-header-row {
-        grid-template-columns: 140px repeat(var(--tl-days, 31), var(--tl-day-w, 40px));
-      }
       .tl-corner {
+        flex: 0 0 140px;
         width: 140px;
         min-width: 140px;
         font-size: 11px;
@@ -1969,6 +1978,10 @@ border-color: var(--accent);
     .desc-tool { width: 26px; height: 22px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--text-soft); font-family: inherit; font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer; transition: background .15s, color .15s; }
     .desc-tool:hover { background: var(--surface); color: var(--text); }
     .desc-tool:active { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--accent); }
+    /* Target sentuh mobile: tombol format jadi 44px (aturan dasar di atas lebih dulu) */
+    @media (max-width: 520px) {
+      .desc-tool { width: 44px; height: 44px; }
+    }
 
     .confirm-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.4); z-index: 10000; justify-content: center; align-items: center; }
     .confirm-box { background: var(--bg); border-radius: var(--radius-lg); padding: 24px; max-width: 400px; width: 90%; text-align: center; }
@@ -2029,7 +2042,7 @@ border-color: var(--accent);
   </div>
 
   <div class="app">
-    <main class="main">
+    <main class="main" data-lenis-scroll>
       <header class="topbar">
         <div class="topbar-left">
           <div class="row-10">
@@ -2657,8 +2670,30 @@ border-color: var(--accent);
         return;
       }
       var ins = kind === 'arrow' ? '\u2192' : '\u2022 ';
-      var at = kind === 'list' ? v.lastIndexOf('\n', s - 1) + 1 : s;
-      ta.value = v.slice(0, at) + ins + v.slice(at);
+      if (kind === 'list') {
+        var ls = v.lastIndexOf('\n', s - 1) + 1;
+        if (s === e) {
+          // Caret saja: beri titik di awal baris tempat caret.
+          var le = v.indexOf('\n', s);
+          var line = v.slice(ls, le < 0 ? v.length : le);
+          if (!/^[ \t]*\u2022 /.test(line)) {
+            ta.value = v.slice(0, ls) + '\u2022 ' + v.slice(ls);
+            ta.setSelectionRange(s + 2, s + 2);
+          }
+          return;
+        }
+        // Seleksi menyentuh beberapa baris: beri titik di tiap baris itu.
+        var body = v.slice(ls, e);
+        var lines = body.split('\n').map(function(row) {
+          return !row.trim() || /^[ \t]*\u2022 /.test(row) ? row : '\u2022 ' + row;
+        });
+        var nb = lines.join('\n');
+        ta.value = v.slice(0, ls) + nb + v.slice(e);
+        var nend = e + nb.length - body.length;
+        ta.setSelectionRange(nend, nend);
+        return;
+      }
+      ta.value = v.slice(0, s) + ins + v.slice(e);
       ta.setSelectionRange(s + ins.length, e + ins.length);
     }
 
@@ -3436,6 +3471,7 @@ border-color: var(--accent);
             <div class="task-name">${esc(t.title)}</div>
             <div class="task-sub">
               <span>${ICONS.calendar} ${t.date || 'Tanpa tanggal'}</span>
+              ${(() => { const age = t.done ? null : taskAgeDays_(t.date); return age >= 1 ? `<span class="task-age" title="Usia sejak tanggal mulai ${formatShortDate(t.date)}">${ICONS.clock} ${age} hari</span>` : ''; })()}
               ${t.tag ? `<span># ${esc(t.tag)}</span>` : ''}
               <span class="badge" style="background:${t.priority === 'high' ? 'var(--danger-light)' : 'var(--secondary-light)'};color:${t.priority === 'high' ? 'var(--danger)' : 'var(--secondary)'};">${t.priority === 'high' ? ICONS.high + ' Tinggi' : t.priority === 'low' ? ICONS.low + ' Rendah' : ICONS.medium + ' Sedang'}</span>
             </div>
@@ -3799,9 +3835,10 @@ border-color: var(--accent);
       const avail = container.clientWidth - labelW;
       if (avail <= 0) return 40;
       if (S.timelineZoom <= 0) {
-        // Auto-fit: all days fit the screen
+        // Auto-fit: semua hari muat; minimum 30px supaya "MIN/SEN" tidak bertumpuk
+        // (di layar sempit timeline digulir horizontal, label kini sticky).
         const daysIn = new Date(S.timelineYear, S.timelineMonth + 1, 0).getDate();
-        return Math.max(20, avail / daysIn);
+        return Math.max(30, avail / daysIn);
       }
       return S.timelineZoom;
     }
@@ -3818,6 +3855,14 @@ border-color: var(--accent);
       scrollEl.style.setProperty('--tl-label-w', labelW + 'px');
       document.getElementById('timeline-header').style.setProperty('--tl-day-w', zoom + 'px');
       document.getElementById('timeline-header').style.setProperty('--tl-label-w', labelW + 'px');
+      // Handle geser label ikut menempel di batas kolom saat digeser horizontal.
+      if (!scrollEl.dataset.dragPin) {
+        scrollEl.dataset.dragPin = '1';
+        scrollEl.addEventListener('scroll', function() {
+          var drag = document.getElementById('tl-label-drag');
+          if (drag) drag.style.transform = 'translateX(' + scrollEl.scrollLeft + 'px)';
+        }, { passive: true });
+      }
 
       // Zoom info
       const infoEl = document.getElementById('tl-zoom-info');
@@ -5862,6 +5907,16 @@ border-color: var(--accent);
     function todayStr() {
       var d = new Date();
       return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    // Usia task = selisih hari kalender (lokal) dari tanggal mulai sampai hari ini.
+    function taskAgeDays_(ds) {
+      var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ds || '');
+      if (!m) return null;
+      var now = new Date();
+      var today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+      var then = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+      return Math.floor((today - then) / 86400000);
     }
 
     // Modal Event
