@@ -9,7 +9,7 @@
     "tools": "node scripts/build-tools.js",
     "start": "node scripts/build-tools.js && electron .",
     "build:dir": "node scripts/build-tools.js && electron-builder --win --dir",
-    "build": "node scripts/build-tools.js && electron-builder --win portable zip"
+    "build": "node scripts/build-tools.js && electron-builder --win"
   },
   "devDependencies": {
     "electron": "^45.3.3",
@@ -35,12 +35,22 @@
     "win": {
       "target": [
         "portable",
-        "zip"
+        "zip",
+        "nsis"
       ],
       "icon": "build/icon.png"
     },
     "portable": {
       "artifactName": "ReynaHub-${version}-portable.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ReynaHub",
+      "artifactName": "ReynaHub-${version}-setup.${ext}"
     }
   }
 }
