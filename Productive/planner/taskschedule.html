@@ -1869,6 +1869,10 @@ border-color: var(--accent);
     body.share-mode .btn-detail,
     body.share-mode [onclick^="changeTimelineMonth"],
     body.share-mode [onclick^="goThisTimelineMonth"] { display: none; }
+    /* Statistik owner berskala bulan bisa menyesatkan di halaman publik (mis. 0% padahal banyak campaign) */
+    body.share-mode .stats-bar { display: none; }
+    /* Read-only: tombol selesai cepat di bar tidak berfungsi (guarded) - sembunyikan */
+    body.share-mode .quick-toggle { display: none; }
     #share-banner { position: sticky; top: 0; z-index: 9999; background: var(--accent); color: #fff; padding: 8px 12px; font-size: 12px; font-weight: 600; text-align: center; }
     #share-banner:empty { display: none; }
     #sh-list .sh-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); margin-bottom: 6px; background: var(--surface); }
@@ -2545,7 +2549,7 @@ border-color: var(--accent);
   </div>
 
   <script>
-    const GAS_URL = "https://script.google.com/macros/s/AKfycbw0o4_dsHFEg6i1--xoBhLnClOXH_r6Y2fzS75jPuL5thpjqxD36lH9CqGIS9I1TRRg/exec";
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbzpX8xu2sZ1gB0DnYQzDWGSns_psClx5GYKgyBul_dvQI2_uhQs61R6-Q8pBb-8o0u6/exec";
 
     // Kunci tulis tim (BRIDGE_TOKEN di GAS). Ditanam di halaman: tanpa prompt.
     // Risiko diterima: siapa pun yang membuka halaman ini bisa ikut menulis data.
@@ -3064,18 +3068,28 @@ border-color: var(--accent);
       }
       renderAll();
       markUpdated();
+      fetchHolidays(S.timelineYear); // share mode: sama seperti owner, hari libur ikut tampil
       return json.result;
     }
 
     function startSharePoll() {
       // ponytail: polling 30s (GAS tak bisa SSE/WS) - pause saat tab tersembunyi, langsung sinkron saat balik
-      var busy = false;
+      var busy = false, stopped = false;
+      var timer = setInterval(sync, 30000);
       function sync() {
-        if (busy || document.hidden) return;
+        if (stopped || busy || document.hidden) return;
         busy = true;
-        shareSync().catch(function(err) { console.warn('share poll gagal', err); }).finally(function() { busy = false; });
+        shareSync().catch(function(err) {
+          var msg = String((err && err.message) || '');
+          var revoked = /tidak ditemukan/i.test(msg);
+          var b = document.getElementById('share-banner');
+          if (b) b.textContent = revoked
+            ? '⚠️ Share sudah dicabut — data terakhir tetap ditampilkan'
+            : '⚠️ Gagal memperbarui — ' + (msg || 'koneksi bermasalah');
+          if (revoked) { stopped = true; clearInterval(timer); }
+          console.warn('share poll gagal', err);
+        }).finally(function() { busy = false; });
       }
-      setInterval(sync, 30000);
       document.addEventListener('visibilitychange', function() { if (!document.hidden) sync(); });
     }
 
@@ -3156,7 +3170,9 @@ border-color: var(--accent);
       var label = document.getElementById('sh-label').value.trim();
       if (!/^ss-[a-z0-9-]{1,57}$/.test(slug)) { toast('Slug tidak valid - huruf kecil, angka, tanda -', true); return; }
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) { toast('Pilih bulan dulu', true); return; }
-      if (!(await showConfirm('Bagikan agenda bulan ' + month + ' lewat link "' + slug + '"? Siapa pun dengan link bisa melihatnya.', 'Ya, Bagikan'))) return;
+      var prev = (S._shareRows || []).filter(function(x) { return x.slug === slug; })[0];
+      var warn = prev && prev.month !== month ? ' Slug ini sudah dipakai untuk bulan ' + prev.month + ' dan akan ditimpa.' : '';
+      if (!(await showConfirm('Bagikan agenda bulan ' + month + ' lewat link "' + slug + '"? Siapa pun dengan link bisa melihatnya.' + warn, 'Ya, Bagikan'))) return;
       try {
         var res = await api('createShare', { slug: slug, month: month, label: label });
         toast('✓ Link dibagikan - ' + (res.result && res.result.created ? 'slug baru' : 'diperbarui'));
@@ -3199,11 +3215,10 @@ border-color: var(--accent);
       var el = document.getElementById('sh-list');
       if (!el) return;
       try {
-        const r = await fetch(GAS_URL + '?action=listShares', { mode: 'cors', redirect: 'follow' });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const json = await r.json();
-        if (!json.success) throw new Error(json.message || 'Gagal memuat');
+        // POST + token: slug adalah rahasia link, jangan bisa diambil lewat GET publik
+        const json = await api('listShares');
         var rows = json.result || [];
+        S._shareRows = rows;
         if (!rows.length) { el.innerHTML = '<div class="hint-empty">Belum ada share aktif</div>'; return; }
         el.innerHTML = rows.map(function(x) {
           return '<div class="sh-row">' +
@@ -3215,6 +3230,7 @@ border-color: var(--accent);
             '</div></div>';
         }).join('');
       } catch (e) {
+        S._shareRows = [];
         el.innerHTML = '<div class="hint-empty">Gagal memuat daftar share</div>';
       }
     }

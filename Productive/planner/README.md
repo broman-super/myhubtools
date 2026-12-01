@@ -92,6 +92,15 @@ Bug di `gas/code-taskschedule.gs` ini pernah terjadi dan sudah fixed:
 - Badge Event/Reminder = yang akan datang; Reminder wajib `date >= todayStr()` dan belum selesai, sementara tab "Tertunda" tetap menampilkan yang terlewat (`isReminderPending_`).
 - Usia task (`taskAgeDays_`) hanya dirender untuk task belum selesai dan usia ≥ 1 hari.
 
+### 3.8 Share Timeline (`#ss-<slug>`) — 2026-12
+- Mode share read-only. Semua aksi tulis dijaga `if (SHARE) return;` (termasuk `toggleDone`, `openTaskModal`, bulk). Saat menambah aksi baru, tambahkan guard yang sama.
+- Link share dibuka lewat hub. `openTool` (`src/app.js`) menambahkan query unik `?_=...` untuk `#ss-...` supaya iframe **reload** — mengganti hash saja adalah navigasi same-document, sehingga `const SHARE` tidak terbaca.
+- Halaman share tetap memuat hari libur (`fetchHolidays` di `shareSync`) dan **menyembunyikan** `.stats-bar` (angkanya hanya bulan itu, menyesatkan) serta `.quick-toggle` (read-only).
+- Polling 30 detik: kalau share dicabut, banner menampilkan peringatan dan polling berhenti.
+- `listShares` sekarang **POST + token** (GET publik dihapus) karena daftar slug = daftar link rahasia. Frontend (`loadShareList`) memakai `api('listShares')`.
+- `getShare_` hanya mengirim kolom lewat `pickShareRow_` (whitelist). Jangan kembalikan baris sheet mentah — kolom baru akan otomatis bocor ke publik.
+- Deploy GAS dan frontend berpasangan: deploy GAS (Manage deployments → New version) lalu push frontend. Kalau hanya salah satu, modal "Share aktif" menampilkan gagal memuat sampai keduanya sinkron.
+
 ---
 
 ## 4. Flow Data (ringkas)

@@ -39,6 +39,9 @@ function doPost(e) {
       lock = LockService.getScriptLock();
       lock.waitLock(10000);
       res.result = action === 'createShare' ? createShare_(params.data) : deleteShare_(params.data);
+    } else if (action === 'listShares') {
+      // butuh token: daftar slug = daftar link rahasia, jangan bisa di-enumerasi publik
+      res.result = listShares_();
     } else {
       res.message = 'Unknown action: ' + action;
       return ContentService.createTextOutput(JSON.stringify(res)).setMimeType(ContentService.MimeType.JSON);
@@ -78,9 +81,6 @@ function doGet(e) {
     if (action === 'getShare') {
       var share = getShare_(e.parameter.slug);
       return ContentService.createTextOutput(JSON.stringify({ success: true, result: share })).setMimeType(ContentService.MimeType.JSON);
-    }
-    if (action === 'listShares') {
-      return ContentService.createTextOutput(JSON.stringify({ success: true, result: listShares_() })).setMimeType(ContentService.MimeType.JSON);
     }
     return ContentService.createTextOutput(JSON.stringify({ success: false, message: 'Unknown action: ' + action })).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
@@ -163,6 +163,16 @@ function readShareRow_(ss, slug) {
   return null;
 }
 
+// Views publik hanya boleh menerima kolom yang dipakai UI. Kolom baru di sheet
+// (mis. catatan internal) tidak otomatis ikut terekspos lewat link share.
+function pickShareRow_(r, keys) {
+  var o = {};
+  for (var i = 0; i < keys.length; i++) {
+    if (Object.prototype.hasOwnProperty.call(r, keys[i])) o[keys[i]] = r[keys[i]];
+  }
+  return o;
+}
+
 // Data bulan itu saja — filter overlap start <= monthEnd && end >= monthStart (mirror frontend getTimelineItems)
 function getShare_(slugRaw) {
   var slug = shareRowStr_(slugRaw);
@@ -193,7 +203,16 @@ function getShare_(slugRaw) {
   var reminders = getSheetData_(ss, 'Reminders').filter(function(r) {
     return inMonth_(shareDateStr_(r.mulai), shareDateStr_(r.selesai));
   });
-  return { slug: slug, month: month, label: row.label, tasks: tasks, campaigns: campaigns, events: events, reminders: reminders };
+  var taskFields = ['id', 'nama', 'mulai', 'selesai', 'deskripsi', 'warna', 'status', 'tipe', 'tag', 'priority', 'urutan', 'subtasks', 'channel', 'penyelenggara'];
+  var eventFields = ['id', 'nama', 'mulai', 'selesai', 'deskripsi', 'penyelenggara', 'warna', 'status', 'tipe', 'subtasks'];
+  var reminderFields = ['id', 'nama', 'mulai', 'selesai', 'deskripsi', 'warna', 'status', 'tipe', 'subtasks'];
+  return {
+    slug: slug, month: month, label: row.label,
+    tasks: tasks.map(function(r) { return pickShareRow_(r, taskFields); }),
+    campaigns: campaigns.map(function(r) { return pickShareRow_(r, taskFields); }),
+    events: events.map(function(r) { return pickShareRow_(r, eventFields); }),
+    reminders: reminders.map(function(r) { return pickShareRow_(r, reminderFields); })
+  };
 }
 
 function createShare_(data) {

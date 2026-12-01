@@ -246,8 +246,9 @@
     }
 
     // Nama frame = judul modul, supaya screen reader tahu isi iframe
+    var isShare = !!(hash && hash.indexOf('#ss-') === 0);
     var owner = hash ? document.querySelector('.bento-card[data-hash="' + hash + '"]') : null;
-    ui.frame.title = owner ? owner.querySelector('h3').textContent : 'Modul workspace';
+    ui.frame.title = owner ? owner.querySelector('h3').textContent : (isShare ? 'Timeline — bagikan' : 'Modul workspace');
 
     // Mulai unduh modul selama fade dashboard 300ms, bukan setelahnya
     // (dulu src baru diset di dalam setTimeout, +0,3s ke setiap buka modul)
@@ -267,7 +268,12 @@
       errEl.innerHTML = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:middle;margin-right:6px"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Gagal memuat modul';
       frameCont.appendChild(errEl);
     };
-    if (ui.frame.getAttribute('src') !== path) ui.frame.setAttribute('src', path);
+    // Link share (#ss-...) harus memuat ulang modul walau path-nya sama:
+    // mode share dibaca modul saat load (planner: const SHARE), bukan saat hash berubah.
+    // Ganti hash saja = navigasi same-document (tidak reload), jadi pakai query unik.
+    var frameSrc = path;
+    if (hash && hash.indexOf('#ss-') === 0) frameSrc += '?_=' + Date.now();
+    if (ui.frame.getAttribute('src') !== frameSrc) ui.frame.setAttribute('src', frameSrc);
 
     showFrame();
     setToolOpen(true);
@@ -276,7 +282,7 @@
     // activeGroup = filter beranda, jangan ditimpa di sini: kalau ditimpa, kembali ke
     // Beranda hanya menampilkan grup tool terakhir — dan di mode shell tombol grup
     // disembunyikan, jadi pengguna tak punya cara mengembalikannya ke semua modul.
-    setActiveNav(owner ? owner.getAttribute('data-group') : activeGroup);
+    setActiveNav(isShare ? 'tim' : (owner ? owner.getAttribute('data-group') : activeGroup));
   }
 
   function showFrame() {
