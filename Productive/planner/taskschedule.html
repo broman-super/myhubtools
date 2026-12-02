@@ -5373,9 +5373,12 @@ border-color: var(--accent);
 
       var saveBtn = document.querySelector('#task-modal .btn-primary');
       var origText = saveBtn.textContent;
+      // Snapshot status kontrol DULU (tombol masih enabled), baru matikan.
+      // Kalau dibalik, endSaving_ memulihkan disabled=true dan tombol Simpan mati
+      // permanen setelah satu kegagalan/validasi — gejalanya "klik tidak merespon".
+      setFormBusy_(true);
       saveBtn.innerHTML = '<span class="spinner"></span> Menyimpan...';
       saveBtn.disabled = true;
-      setFormBusy_(true);
 
       if (type === 'event') {
         var ed = {
