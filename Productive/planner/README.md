@@ -91,6 +91,7 @@ Bug di `gas/code-taskschedule.gs` ini pernah terjadi dan sudah fixed:
 - Deskripsi disimpan sebagai teks biasa (`**tebal**`, `*miring*`, `->`, `* ` list). Tampilkan lewat `descHtml_()`, bukan `esc()` langsung — kalau tidak, marker muncul mentah. Tooltip memakai `descPlain_()`.
 - Badge Event/Reminder = yang akan datang; Reminder wajib `date >= todayStr()` dan belum selesai, sementara tab "Tertunda" tetap menampilkan yang terlewat (`isReminderPending_`).
 - Usia task (`taskAgeDays_`) hanya dirender untuk task belum selesai dan usia ≥ 1 hari.
+- **Timeline mengelompokkan agenda berulang** berdasarkan judul + tipe: satu baris label, semua tanggal sebagai bar di track yang sama, penanda `×N` dan tooltip berisi daftar tanggal. **Print view mengikuti aturan yang sama** (grid + legend non-campaign; legend campaign tetap dikelompokkan per judul+deskripsi). Jangan kembalikan ke satu baris per item — agenda seperti "Weekly Meeting" atau "SERBU RABU" akan menumpuk puluhan baris. Label grup memilih kejadian paling awal; tiap bar tetap memilih tanggalnya sendiri.
 
 ### 3.8 Share Timeline (`#ss-<slug>`) — 2026-12
 - Mode share read-only. Semua aksi tulis dijaga `if (SHARE) return;` (termasuk `toggleDone`, `openTaskModal`, bulk). Saat menambah aksi baru, tambahkan guard yang sama.
