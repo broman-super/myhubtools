@@ -212,7 +212,17 @@
       if (!window.Lenis) return;
 
       var dash = document.getElementById('dashboard-view');
-      if (dash) new Lenis({ wrapper: dash, content: dash, autoRaf: true, lerp: 0.1, allowNestedScroll: true });
+      // Wrapper elemen: ukuran kotaknya tetap walau isi bertambah. Pantau perubahan isi
+      // dan minta Lenis mengukur ulang limit; kalau tidak, scroll berhenti di limit lama
+      // (gejala: scroll "stuck" setelah data/list bertambah).
+      function watchScrollContent_(lenis, el) {
+        var t = 0;
+        new MutationObserver(function() {
+          clearTimeout(t);
+          t = setTimeout(function() { lenis.resize(); }, 120);
+        }).observe(el, { childList: true, subtree: true });
+      }
+      if (dash) watchScrollContent_(new Lenis({ wrapper: dash, content: dash, autoRaf: true, lerp: 0.1, allowNestedScroll: true }), dash);
 
       var frame = document.getElementById('main-frame');
       if (!frame) return;
@@ -246,7 +256,8 @@
           w.__lenisTarget = target || null;
           s.textContent = 'var el=window.__lenisTarget;delete window.__lenisTarget;'
             + 'window.__lenis=new Lenis(el?{wrapper:el,content:el,autoRaf:true,lerp:0.1,allowNestedScroll:true}'
-            + ':{autoRaf:true,lerp:0.1,allowNestedScroll:true});';
+            + ':{autoRaf:true,lerp:0.1,allowNestedScroll:true});'
+            + 'if(el){var q=0;new MutationObserver(function(){clearTimeout(q);q=setTimeout(function(){window.__lenis.resize();},120);}).observe(el,{childList:true,subtree:true});}';
           (d.body || d.head || d.documentElement).appendChild(s);
         } catch (e) {
           console.warn('Lenis: gagal init di dokumen tool', e);

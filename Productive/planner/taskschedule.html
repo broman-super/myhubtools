@@ -3367,6 +3367,14 @@ border-color: var(--accent);
       if (S.view === 'timeline') renderTimeline();
       if (S.view === 'event') renderEvents();
       if (S.view === 'reminder') renderReminders();
+      // Lenis dari hub: ukur ulang setelah isi/view berubah. Tanpa ini limit scroll
+      // bisa tertinggal dari tinggi konten (gejala: scroll berhenti/stuck).
+      // Percobaan pertama bisa terjadi sebelum layout selesai — ulangi setelah 120ms.
+      if (window.__lenis) {
+        window.__lenis.resize();
+        clearTimeout(window.__lenisResizeTimer);
+        window.__lenisResizeTimer = setTimeout(function() { window.__lenis.resize(); }, 120);
+      }
     }
 
     function setMeta() {
