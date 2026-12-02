@@ -1482,15 +1482,6 @@ background: var(--danger-light);
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    /* Jumlah kemunculan untuk agenda berulang yang digabung dalam satu baris */
-    .timeline-row-label .tl-count {
-      flex: 0 0 auto;
-      font-size: 10px;
-      font-weight: 700;
-      color: var(--text-soft);
-      opacity: 0.85;
-      font-variant-numeric: tabular-nums;
-    }
     .timeline-row-label .quick-toggle {
       margin-left: auto;
       flex-shrink: 0;
@@ -3968,72 +3959,47 @@ border-color: var(--accent);
         gridLinesHtml += '<div class="tl-grid-line' + (isSunday ? ' weekend' : '') + '" style="left:' + ((d - 1) * z) + 'px;' + extra + '"></div>';
       }
 
-      // Agenda berulang (judul + tipe sama) digabung ke satu baris: label sekali,
-      // semua tanggal tampil sebagai bar di track yang sama + penanda jumlah.
-      var groups = {}, groupOrder = [];
-      items.forEach(function(item) {
-        var gkey = (item.type || 'task') + '|' + String(item.title || '').trim().toLowerCase();
-        if (!groups[gkey]) {
-          groups[gkey] = { title: item.title || '', type: item.type || 'task', items: [] };
-          groupOrder.push(gkey);
-        }
-        groups[gkey].items.push(item);
-      });
-
       let rowsHtml = '';
-      groupOrder.forEach(function(gkey) {
-        var group = groups[gkey];
-        var first = group.items[0];
+      items.forEach(function(item) {
+        var isCampaign = item.type === 'campaign';
+        var isEvent = item.type === 'event';
+        var isReminder = item.type === 'reminder';
+        var s = item.date < monthStart ? 1 : parseInt(item.date.split('-')[2], 10);
+        var endD = item.enddate || item.date;
+        var e = endD > monthEnd ? daysIn : parseInt(endD.split('-')[2], 10);
+        var leftPx = (s - 1) * z;
+        var widthPx = (e - s + 1) * z;
+        var bg, color, accent = item.color;
+        /* HUKUM MUTLAK - JANGAN DIUBAH */
+        // Bar campaign memakai warna solid; event/task/reminder memakai tint tipis,
+        // jadi teksnya wajib var(--text) - inkOn_(warna solid) di atas tint selalu salah kontras.
+        if (isCampaign) {
+          if (isTikTokItem_(item)) item.color = TT_COLOR;
+          var cBg = item.color;
+          // Warna sangat gelap dicerahkan sekali di sini, lalu tinta dihitung dari hasil akhirnya
+          if (lum_(cBg) !== null && lum_(cBg) <= 0.12) cBg = lightenHex_(cBg, 0.3);
+          bg = cBg;
+          color = inkOn_(cBg);
+        }
+        else if (isEvent) { bg = 'rgba(' + hexToRgbArr(item.color).join(',') + ',0.18)'; color = 'var(--text)'; }
+        else if (isReminder) { bg = 'var(--warning-light)'; color = 'var(--text)'; accent = 'var(--warning)'; }
+        else { bg = 'rgba(' + hexToRgbArr(item.color).join(',') + ',0.16)'; color = 'var(--text)'; }
+        var cls = 'timeline-bar';
+        if (s === e) cls += ' single'; else if (s === parseInt(item.date.split('-')[2], 10) || item.date < monthStart) cls += ' start'; else if (e === daysIn || e === parseInt(endD.split('-')[2], 10)) cls += ' end'; else cls += ' mid';
+        if (isCampaign) cls += ' campaign'; else if (isEvent) cls += ' event'; else if (isReminder) cls += ' reminder'; else cls += ' task';
+        if (item.done) cls += ' done';
 
-        var barsHtml = group.items.map(function(item) {
-          var isCampaign = item.type === 'campaign';
-          var isEvent = item.type === 'event';
-          var isReminder = item.type === 'reminder';
-          var s = item.date < monthStart ? 1 : parseInt(item.date.split('-')[2], 10);
-          var endD = item.enddate || item.date;
-          var e = endD > monthEnd ? daysIn : parseInt(endD.split('-')[2], 10);
-          var leftPx = (s - 1) * z;
-          var widthPx = (e - s + 1) * z;
-          var bg, color, accent = item.color;
-          /* HUKUM MUTLAK - JANGAN DIUBAH */
-          // Bar campaign memakai warna solid; event/task/reminder memakai tint tipis,
-          // jadi teksnya wajib var(--text) - inkOn_(warna solid) di atas tint selalu salah kontras.
-          if (isCampaign) {
-            if (isTikTokItem_(item)) item.color = TT_COLOR;
-            var cBg = item.color;
-            // Warna sangat gelap dicerahkan sekali di sini, lalu tinta dihitung dari hasil akhirnya
-            if (lum_(cBg) !== null && lum_(cBg) <= 0.12) cBg = lightenHex_(cBg, 0.3);
-            bg = cBg;
-            color = inkOn_(cBg);
-          }
-          else if (isEvent) { bg = 'rgba(' + hexToRgbArr(item.color).join(',') + ',0.18)'; color = 'var(--text)'; }
-          else if (isReminder) { bg = 'var(--warning-light)'; color = 'var(--text)'; accent = 'var(--warning)'; }
-          else { bg = 'rgba(' + hexToRgbArr(item.color).join(',') + ',0.16)'; color = 'var(--text)'; }
-          var cls = 'timeline-bar';
-          if (s === e) cls += ' single'; else if (s === parseInt(item.date.split('-')[2], 10) || item.date < monthStart) cls += ' start'; else if (e === daysIn || e === parseInt(endD.split('-')[2], 10)) cls += ' end'; else cls += ' mid';
-          if (isCampaign) cls += ' campaign'; else if (isEvent) cls += ' event'; else if (isReminder) cls += ' reminder'; else cls += ' task';
-          if (item.done) cls += ' done';
+        var tagStr = item.tag ? '\\n#' + esc(item.tag).replace(/,/g, ' #') : '';
+        var descStr = item.description ? '\\n' + esc(descPlain_(item.description).substring(0, 100)) : '';
+        var tooltip = esc(item.title) + '\\n' + formatShortDate(item.date) + (item.enddate && item.enddate !== item.date ? ' → ' + formatShortDate(item.enddate) : '') + tagStr + descStr;
 
-          var tagStr = item.tag ? '\\n#' + esc(item.tag).replace(/,/g, ' #') : '';
-          var descStr = item.description ? '\\n' + esc(descPlain_(item.description).substring(0, 100)) : '';
-          var tooltip = esc(item.title) + '\\n' + formatShortDate(item.date) + (item.enddate && item.enddate !== item.date ? ' → ' + formatShortDate(item.enddate) : '') + tagStr + descStr;
+        var barHtml = '<div class="' + cls + '" role="button" tabindex="0" style="--tl-left:' + leftPx + 'px;--tl-w:' + widthPx + 'px;--tl-bg:' + bg + ';--tl-ink:' + color + ';--tl-accent:' + accent + ';" onclick="selectTask(\'' + item.id + '\')" data-tooltip="' + tooltip + '">' + esc(item.title) + '<span class="quick-toggle" role="checkbox" aria-checked="' + !!item.done + '" aria-label="Tandai selesai" onclick="event.stopPropagation();toggleDone(\'' + item.id + '\')">' + (item.done ? '↩' : '✓') + '</span></div>';
 
-          return '<div class="' + cls + '" role="button" tabindex="0" style="--tl-left:' + leftPx + 'px;--tl-w:' + widthPx + 'px;--tl-bg:' + bg + ';--tl-ink:' + color + ';--tl-accent:' + accent + ';" onclick="selectTask(\'' + item.id + '\')" data-tooltip="' + tooltip + '">' + esc(item.title) + '<span class="quick-toggle" role="checkbox" aria-checked="' + !!item.done + '" aria-label="Tandai selesai" onclick="event.stopPropagation();toggleDone(\'' + item.id + '\')">' + (item.done ? '↩' : '✓') + '</span></div>';
-        }).join('');
-
-        var isC = group.type === 'campaign';
-        var isE = group.type === 'event';
-        var isR = group.type === 'reminder';
-        var labelIcon = isC ? ICONS.calendar : (isE ? ICONS.flag : (isR ? ICONS.reminder : (first.done ? ICONS.check : ICONS.task)));
-        var countChip = group.items.length > 1 ? '<span class="tl-count">' + group.items.length + '&times;</span>' : '';
-        var dates = group.items.map(function(x) { return formatShortDate(x.date); });
-        var labelTip = esc(group.title) + '\\n' + (group.items.length > 1
-          ? group.items.length + ' jadwal: ' + dates.slice(0, 6).join(', ') + (dates.length > 6 ? ', …' : '')
-          : dates[0]);
+        var labelIcon = isCampaign ? ICONS.calendar : (isEvent ? ICONS.flag : (isReminder ? ICONS.reminder : (item.done ? ICONS.check : ICONS.task)));
 
         rowsHtml += '<div class="timeline-row">';
-        rowsHtml += '<div class="timeline-row-label" role="button" tabindex="0" onclick="selectTask(\'' + first.id + '\')" data-tooltip="' + labelTip + '">' + labelIcon + '<span class="tl-label-text">' + esc(group.title) + '</span>' + countChip + '</div>';
-        rowsHtml += '<div class="timeline-row-track">' + barsHtml + gridLinesHtml + '</div>';
+        rowsHtml += '<div class="timeline-row-label" role="button" tabindex="0" onclick="selectTask(\'' + item.id + '\')" data-tooltip="' + tooltip + '">' + labelIcon + '<span class="tl-label-text">' + esc(item.title) + '</span></div>';
+        rowsHtml += '<div class="timeline-row-track">' + barHtml + gridLinesHtml + '</div>';
         rowsHtml += '</div>';
       });
 
@@ -4104,7 +4070,13 @@ border-color: var(--accent);
       win.document.write(html);
       win.document.close();
       win.focus();
-      setTimeout(function() { win.print(); }, 300);
+      // Tunggu packing halaman legend selesai (window.__printReady) sebelum print,
+      // fallback 1 detik kalau skrip gagal.
+      var tries = 0;
+      (function go() {
+        if (win.__printReady || tries++ > 20) { win.print(); return; }
+        setTimeout(go, 50);
+      })();
     }
 
     function printTimelineView() {
@@ -4146,7 +4118,7 @@ border-color: var(--accent);
         if (item.type === 'campaign' && isTikTokItem_(item)) item.color = TT_COLOR;
       });
       let rows = '';
-      // Kelompokkan per judul+tipe, sama seperti timeline di layar.
+      // Grid timeline tetap padat: satu baris per judul+tipe (seperti sebelumnya).
       var pGroups = {}, pOrder = [];
       items.forEach(function(item) {
         var gkey = (item.type || 'task') + '|' + String(item.title || '').trim().toLowerCase();
@@ -4183,64 +4155,83 @@ border-color: var(--accent);
               color = '#1e293b';
             }
           }
-          // Judul hanya di bar tunggal; pada grup label sudah menyebut judul,
-          // teks berulang di bar-bar sempit akan saling menimpa saat dicetak.
-          const labelText = group.items.length === 1 ? '<span class="tpb-text">' + esc(item.title) + '</span>' : '';
+          // Teks judul di setiap bar (termasuk baris gabungan) supaya tidak tampak kosong.
+          const labelText = '<span class="tpb-text">' + esc(item.title) + '</span>';
           bars += '<div class="tpb ' + (isC ? 'camp' : 'task') + '" style="grid-column:' + cs + '/span ' + (ce - cs + 1) + ';background:' + bg + ';color:' + color + ';border-left:' + (isC ? 'none' : '2px solid ' + item.color) + ';">' + labelText + '</div>';
         });
         if (!bars) return;
-        const label = esc(group.title) + (group.items.length > 1 ? ' (' + group.items.length + '×)' : '');
+        var gt = group.items[0].type;
+        var gicon = gt === 'campaign' ? ICONS.calendar : (gt === 'event' ? ICONS.flag : (gt === 'reminder' ? ICONS.reminder : ICONS.task));
+        const label = gicon + ' ' + esc(group.title) + (group.items.length > 1 ? ' (' + group.items.length + '×)' : '');
         rows += '<div class="p-label">' + label + '</div><div class="p-track">' + sunMarkers + bars + '</div>';
       });
 
-      // Legend - group campaigns by title+description
-      const campGroups = {};
-      const nonCamps = [];
-       items.forEach(item => {
-         if (item.type === 'campaign') {
-           const key = (item.title || '').trim().toLowerCase() + '|||' + (item.description || '').trim().toLowerCase();
-           if (!campGroups[key]) campGroups[key] = { title: item.title || '', color: item.color || '#6366f1', description: item.description || '', dates: [] };
-           campGroups[key].dates.push({ start: item.date || '', end: item.enddate || item.date || '' });
-        } else {
-          nonCamps.push(item);
+      // Legend dipadatkan: satu kartu per judul+deskripsi (campaign) / judul+tipe (lainnya).
+      let leg = '';
+      var campGroups = {}, campOrder = [];
+      items.forEach(function(item) {
+        if (item.type === 'campaign') {
+          var ckey = (item.title || '').trim().toLowerCase() + '|||' + (item.description || '').trim().toLowerCase();
+          if (!campGroups[ckey]) { campGroups[ckey] = { title: item.title || '', color: item.color || '#6366f1', description: item.description || '', items: [] }; campOrder.push(ckey); }
+          campGroups[ckey].items.push(item);
         }
       });
-      let leg = '';
-      Object.values(campGroups).forEach(g => {
+      campOrder.forEach(function(ckey) {
+        var g = campGroups[ckey];
         if (isTikTokItem_(g)) g.color = TT_COLOR;
-        g.dates.sort((a, b) => a.start.localeCompare(b.start));
-        const datesHtml = g.dates.map(d => {
-          const dr = d.start !== d.end ? formatShortDate(d.start) + ' → ' + formatShortDate(d.end) : formatShortDate(d.start);
+        var sorted = g.items.slice().sort(function(a, b) { return String(a.date).localeCompare(String(b.date)); });
+        var datesHtml = sorted.map(function(it) {
+          var start = it.date || '', end = it.enddate || it.date || '';
+          var dr = start !== end ? formatShortDate(start) + ' → ' + formatShortDate(end) : formatShortDate(start);
           return '<span style="background:#f1f5f9;padding:2px 4px;border-radius:var(--radius-xs);margin-right:4px;display:inline-block;margin-bottom:2px;border:1px solid #e2e8f0;color:#475569;">' + ICONS.calendar + ' ' + dr + '</span>';
         }).join('');
-        leg += '<div class="tpi" style="border-left:4px solid ' + g.color + ';"><div class="tpit">' + ICONS.calendar + ' ' + esc(g.title) + '</div><div class="tpid">' + datesHtml + '</div><div class="tpidesc">' + descHtml_(g.description || '-') + '</div></div>';
+        var title = esc(g.title) + (g.items.length > 1 ? ' ×' + g.items.length : '');
+        leg += '<div class="tpi" style="border-left:4px solid ' + g.color + ';"><div class="tpit">' + ICONS.calendar + ' ' + title + '</div><div class="tpid">' + datesHtml + '</div><div class="tpidesc">' + descHtml_(g.description || '-') + '</div></div>';
       });
-       // Legend non-campaign: gabung judul+tipe juga, tanggal digabung dalam satu kartu
-       var nonGroups = {}, nonOrder = [];
-       nonCamps.forEach(function(item) {
-         var gkey = (item.type || 'task') + '|' + String(item.title || item.nama || '').trim().toLowerCase();
-         if (!nonGroups[gkey]) {
-           nonGroups[gkey] = { title: item.title || item.nama || 'Tanpa Judul', color: item.color || '#6366f1', items: [] };
-           nonOrder.push(gkey);
-         }
-         nonGroups[gkey].items.push(item);
-       });
-       nonOrder.forEach(function(gkey) {
-         var g = nonGroups[gkey];
-         var f = g.items[0];
-         var dr = g.items.map(function(it) {
-           return it.enddate && it.enddate !== it.date ? formatShortDate(it.date) + ' → ' + formatShortDate(it.enddate) : formatShortDate(it.date);
-         }).join(' · ');
-         var tags = f.tag ? ' &nbsp;#' + esc(f.tag).replace(/,/g, ' #') : '';
-         var prio = f.priority ? ' · ' + (f.priority === 'high' ? 'Tinggi' : f.priority === 'low' ? 'Rendah' : 'Sedang') : '';
-         var doneN = g.items.filter(function(it) { return it.done; }).length;
-         var st = (doneN && doneN === g.items.length) ? ' ✓ Selesai' : (doneN ? ' ✓ ' + doneN + '/' + g.items.length : '');
-         st += subsBadge_(f) ? ' · ' + subsBadge_(f) : '';
-         var title = esc(g.title) + (g.items.length > 1 ? ' ×' + g.items.length : '');
-         leg += '<div class="tpi" style="border-left:4px solid ' + g.color + ';"><div class="tpit">' + ICONS.task + ' ' + title + '</div><div class="tpid"><strong>' + dr + '</strong>' + tags + prio + st + '</div><div class="tpidesc">' + descHtml_(f.description || '-') + '</div></div>';
-       });
 
-      const html = '<!DOCTYPE html><html><head><title>Cetak Timeline - ' + monthName + '</title><style>@page{size:landscape;margin:8mm;}*{box-sizing:border-box;}body{font-family:\'Plus Jakarta Sans\',sans-serif;margin:0;padding:0;font-size:12px;color:#1e293b;background:#fff;}.p-grid{display:grid;grid-template-columns:130px repeat(' + daysIn + ',1fr);gap:0;}.p-corner{padding:4px 8px;font-weight:800;font-size:11px;border-bottom:1px solid #e5e7eb;grid-column:1;color:#1e293b;}.p-label{grid-column:1;padding:3px 8px;font-size:9px;font-weight:600;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#1e293b;background:#fff;}.p-track{grid-column:2/-1;display:grid;grid-template-columns:repeat(' + daysIn + ',1fr);border-bottom:1px solid rgba(0,0,0,0.05);min-height:22px;align-items:center;position:relative;}.pdh{padding:3px 3px;text-align:center;font-size:8px;font-weight:700;border-bottom:1px solid rgba(0,0,0,0.07);border-right:1px solid rgba(0,0,0,0.04);color:#475569;}.pdh.today{background:#3b82f6;color:#fff;}.pdh.weekend{background:rgba(239,68,68,0.08);}.pdh.holiday{color:#ef4444;}.pdn{display:block;font-size:6px;font-weight:400;opacity:0.5;text-transform:uppercase;letter-spacing:0.5px;}.phn{font-size:6px;display:block;font-weight:400;}.tpb{height:16px;border-radius:var(--radius-xs);font-size:7px;display:flex;align-items:center;padding:0 5px;white-space:nowrap;overflow:visible;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.08);-webkit-print-color-adjust:exact;print-color-adjust:exact;margin:1px 0;min-width:0;}.tpb.camp{color:#1e293b;-webkit-print-color-adjust:exact;print-color-adjust:exact;}.tpb.task{border-left:2px solid;color:#1e293b;}.tpb-text{white-space:nowrap;overflow:visible;}.p-dot{width:10px;height:10px;border-radius:50%;display:inline-block;-webkit-print-color-adjust:exact;print-color-adjust:exact;}.p-dots{display:flex;flex-wrap:wrap;gap:2px;}.p-sun{position:absolute;top:0;bottom:0;z-index:3;background:rgba(239,68,68,0.08);}.p-leg{margin-top:16px;padding-top:12px;border-top:1.5px solid #cbd5e1;page-break-before:always;}.p-leg h2{margin:0 0 10px;font-size:14px;color:#1e293b;}.p-lst{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;}.tpi{break-inside:avoid;margin-bottom:0;padding:8px 12px;background:#f8fafc;border-bottom:1px solid #e5e7eb;border-radius:var(--radius-xs);}.tpit{font-weight:700;font-size:10px;color:#1e293b;margin-bottom:2px;}.tpid{font-size:9px;color:#475569;line-height:1.6;}.tpidesc{font-size:9px;color:#334155;margin-top:3px;line-height:1.5;white-space:pre-wrap;}@media print{.no-print{display:none!important;}}</style></head><body><div class="p-grid">' + hd + rows + '</div><div class="p-leg"><h2>Daftar Campaign & Tugas - ' + monthName + '</h2><div class="p-lst">' + leg + '</div></div></body></html>';
+      var nonGroups = {}, nonOrder = [];
+      items.forEach(function(item) {
+        if (item.type !== 'campaign') {
+          var nkey = (item.type || 'task') + '|' + String(item.title || item.nama || '').trim().toLowerCase();
+          if (!nonGroups[nkey]) { nonGroups[nkey] = { title: item.title || item.nama || 'Tanpa Judul', color: item.color || '#6366f1', items: [] }; nonOrder.push(nkey); }
+          nonGroups[nkey].items.push(item);
+        }
+      });
+      nonOrder.forEach(function(nkey) {
+        var g = nonGroups[nkey];
+        var f = g.items[0];
+        var sorted = g.items.slice().sort(function(a, b) { return String(a.date).localeCompare(String(b.date)); });
+        var dr = sorted.map(function(it) {
+          var base = it.enddate && it.enddate !== it.date ? formatShortDate(it.date) + ' → ' + formatShortDate(it.enddate) : formatShortDate(it.date);
+          if (it.type === 'reminder') base = dayName_(it.date) + ' - ' + base;
+          return base;
+        }).join(' · ');
+        var tags = f.tag ? ' &nbsp;#' + esc(f.tag).replace(/,/g, ' #') : '';
+        var prio = f.priority ? ' · ' + (f.priority === 'high' ? 'Tinggi' : f.priority === 'low' ? 'Rendah' : 'Sedang') : '';
+        var doneN = g.items.filter(function(it) { return it.done; }).length;
+        var st = (doneN && doneN === g.items.length) ? ' ✓ Selesai' : (doneN ? ' ✓ ' + doneN + '/' + g.items.length : '');
+        st += subsBadge_(f) ? ' · ' + subsBadge_(f) : '';
+        var nicon = f.type === 'reminder' ? ICONS.reminder : (f.type === 'event' ? ICONS.flag : ICONS.task);
+        var title = esc(g.title) + (g.items.length > 1 ? ' ×' + g.items.length : '');
+        leg += '<div class="tpi" style="border-left:4px solid ' + g.color + ';"><div class="tpit">' + nicon + ' ' + title + '</div><div class="tpid"><strong>' + dr + '</strong>' + tags + prio + st + '</div><div class="tpidesc">' + descHtml_(f.description || '-') + '</div></div>';
+      });
+
+      // Panel reminder: mengisi sisa halaman terakhir + membuat reminder eksplisit.
+      function dayName_(ds) {
+        var d = new Date(ds + 'T00:00:00');
+        return isNaN(d.getTime()) ? '' : DAYS_ID[d.getDay()];
+      }
+      var remItems = items.filter(function(it) { return it.type === 'reminder'; })
+        .sort(function(a, b) { return String(a.date).localeCompare(String(b.date)); });
+      var remRows = remItems.map(function(it) {
+        return '<div class="pr-row"><span>' + dayName_(it.date) + ' - ' + formatShortDate(it.date) + '</span><span>' + esc(it.title) + '</span><span>' + (it.done ? 'Selesai' : 'Tertunda') + '</span></div>';
+      }).join('');
+      var remPending = remItems.filter(function(it) { return !it.done; }).length;
+      var reminderPanel = remItems.length
+        ? '<div id="p-reminder-panel"><h3>' + ICONS.reminder + ' Jadwal Reminder - ' + monthName + '</h3>' + remRows + '<div class="pr-sum">' + remItems.length + ' reminder · ' + remPending + ' tertunda</div></div>'
+        : '';
+
+      const html = '<!DOCTYPE html><html><head><title>Cetak Timeline - ' + monthName + '</title><style>@page{size:A4 landscape;margin:8mm;}*{box-sizing:border-box;}body{font-family:\'Plus Jakarta Sans\',sans-serif;margin:0;padding:0;width:281mm;font-size:12px;color:#1e293b;background:#fff;}.p-grid{display:grid;grid-template-columns:130px repeat(' + daysIn + ',1fr);gap:0;}.p-corner{padding:4px 8px;font-weight:800;font-size:11px;border-bottom:1px solid #e5e7eb;grid-column:1;color:#1e293b;}.p-label{grid-column:1;padding:3px 8px;font-size:9px;font-weight:600;border-bottom:1px solid #e5e7eb;display:flex;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#1e293b;background:#fff;}.p-track{grid-column:2/-1;display:grid;grid-template-columns:repeat(' + daysIn + ',1fr);border-bottom:1px solid rgba(0,0,0,0.05);min-height:22px;align-items:center;position:relative;}.pdh{padding:3px 3px;text-align:center;font-size:8px;font-weight:700;border-bottom:1px solid rgba(0,0,0,0.07);border-right:1px solid rgba(0,0,0,0.04);color:#475569;}.pdh.today{background:#3b82f6;color:#fff;}.pdh.weekend{background:rgba(239,68,68,0.14);}.pdh.holiday{color:#ef4444;}.pdn{display:block;font-size:6px;font-weight:400;opacity:0.5;text-transform:uppercase;letter-spacing:0.5px;}.phn{font-size:6px;display:block;font-weight:400;}.tpb{height:16px;border-radius:var(--radius-xs);font-size:7px;display:flex;align-items:center;padding:0 5px;white-space:nowrap;overflow:visible;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.08);-webkit-print-color-adjust:exact;print-color-adjust:exact;margin:1px 0;min-width:0;}.tpb.camp{color:#1e293b;-webkit-print-color-adjust:exact;print-color-adjust:exact;}.tpb.task{border-left:2px solid;color:#1e293b;}.tpb-text{white-space:nowrap;overflow:visible;}.tpb-date{font-size:6px;font-weight:700;opacity:.85;}.p-dot{width:10px;height:10px;border-radius:50%;display:inline-block;-webkit-print-color-adjust:exact;print-color-adjust:exact;}.p-dots{display:flex;flex-wrap:wrap;gap:2px;}.p-sun{position:absolute;top:0;bottom:-1px;z-index:3;background:rgba(239,68,68,0.14);}.p-page{height:193.5mm;overflow:hidden;break-after:page;}.p-page:last-child{break-after:auto;}.p-cols{display:flex;gap:3mm;align-items:flex-start;}.p-col{display:flex;flex-direction:column;gap:3mm;}.p-leg h2{margin:4mm 0 2mm;font-size:14px;color:#1e293b;}.tpi{width:100%;padding:6px 8px;background:#f8fafc;border-bottom:1px solid #e5e7eb;border-radius:4px;}.tpit{font-weight:700;font-size:10px;color:#1e293b;margin:0 0 2px;}.tpid{font-size:9px;color:#475569;line-height:1.6;}.tpidesc{font-size:9px;color:#334155;margin-top:3px;line-height:1.45;white-space:pre-wrap;}.pr-sum{margin-top:1.5mm;font-size:8px;color:#64748b;text-align:right;}#p-reminder-panel{margin-top:3mm;border-top:1.5px solid #cbd5e1;padding-top:2mm;}#p-reminder-panel h3{margin:0 0 2mm;font-size:11px;color:#1e293b;display:flex;align-items:center;gap:1.5mm;}#p-reminder-panel h3 svg{width:12px;height:12px;}#p-reminder-panel .pr-row{display:flex;gap:3mm;font-size:9px;color:#334155;padding:1.2mm 2mm 1.2mm 0;border-bottom:1px solid #eef2f7;}#p-reminder-panel .pr-row span:first-child{flex:0 0 26mm;font-weight:700;color:#475569;}#p-reminder-panel .pr-row span:nth-child(2){flex:1;}#p-reminder-panel .pr-row span:last-child{flex:0 0 20mm;text-align:right;color:#475569;}@media print{.no-print{display:none!important;}}</style></head><body><div id="p-root"><div class="p-grid">' + hd + rows + '</div><div id="p-leg"><h2>Daftar Campaign & Tugas - ' + monthName + '</h2><div id="p-cards">' + leg + '</div></div></div>' + reminderPanel + '<scr' + 'ipt>(function(){function pack(){var mm=function(v){return v*96/25.4;};var root=document.getElementById("p-root");var grid=document.querySelector(".p-grid");var heading=document.querySelector("#p-leg h2");var cardsWrap=document.getElementById("p-cards");var cards=[].slice.call(cardsWrap.querySelectorAll(".tpi"));cards.forEach(function(c,i){c.__pi=i;});var gap=mm(3),pageH=mm(193.5),pageW=mm(281),cols=4;var colW=(pageW-gap*(cols-1))/cols;var gridH=grid?grid.getBoundingClientRect().height:0;var headH=heading?heading.getBoundingClientRect().height+mm(6):0;var stage=document.createElement("div");stage.style.cssText="position:absolute;left:-99999px;top:0;width:"+colW+"px;display:flex;flex-direction:column;gap:"+gap+"px";document.body.appendChild(stage);cards.forEach(function(c){stage.appendChild(c);});var hs=cards.map(function(c){return c.getBoundingClientRect().height;});var pages=[];function newPage(avail,wg,wh){pages.push({avail:avail,cols:[[],[],[],[]],h:[0,0,0,0],grid:!!wg,head:!!wh});}newPage(Math.max(mm(20),pageH-gridH-headH-mm(2)),true,true);cards.map(function(_,i){return i;}).sort(function(a,b){return hs[b]-hs[a];}).forEach(function(i){var c=cards[i];var h=hs[i];var placed=false;for(var pi=0;pi<pages.length&&!placed;pi++){var page=pages[pi];var order=[0,1,2,3].sort(function(a,b){return page.h[a]-page.h[b];});for(var oi=0;oi<order.length;oi++){var k=order[oi];var need=page.h[k]?page.h[k]+gap+h:h;if(need<=page.avail){page.cols[k].push(c);page.h[k]=need;placed=true;break;}}}if(!placed){newPage(pageH,false,false);var np=pages[pages.length-1];np.cols[0].push(c);np.h[0]=h;}});root.innerHTML="";pages.forEach(function(p){var page=document.createElement("div");page.className="p-page";if(p.grid&&grid)page.appendChild(grid);if(p.head&&heading)page.appendChild(heading);var colsEl=document.createElement("div");colsEl.className="p-cols";for(var k=0;k<cols;k++){var col=document.createElement("div");col.className="p-col";col.style.width=colW+"px";p.cols[k].sort(function(a,b){return a.__pi-b.__pi;}).forEach(function(c){col.appendChild(c);});colsEl.appendChild(col);}page.appendChild(colsEl);root.appendChild(page);});stage.remove();var panel=document.getElementById("p-reminder-panel");if(panel){var lastPage=root.lastElementChild;lastPage.appendChild(panel);if(panel.getBoundingClientRect().bottom>lastPage.getBoundingClientRect().bottom+1){lastPage.removeChild(panel);var pp=document.createElement("div");pp.className="p-page";pp.appendChild(panel);root.appendChild(pp);}}window.__printReady=true;}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",pack);else pack();})();' + '</scr' + 'ipt></body></html>';
       printDoc_(html);
     }
 
