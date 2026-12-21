@@ -68,3 +68,9 @@ desktop/node_modules/
 desktop/tools.json
 !desktop/build/
 !desktop/build/icon.png
+
+# Data sensitif tool NWB Analytics (jangan pernah ikut commit)
+Productive/nwb-analytics/js/sample.js
+Productive/nwb-analytics/data awal/
+Productive/nwb-analytics/NWB-backup*.json
+Productive/nwb-analytics/nwb-private-link.txt

@@ -17,6 +17,13 @@ var ToolCard = {
       desc: 'Analisis insight konten Meta (Facebook/Instagram): unggah CSV, dapatkan KPI, grafik, dan temuan otomatis.',
       search: 'meta insight dashboard facebook instagram csv konten analisis engagement reach views likes'
     },
+    {
+      group: 'analitik',
+      hash: '#productive/nwb-analytics',
+      title: 'NWB Analytics',
+      desc: 'Analisis penjualan TikTok & Shopee: alur pesanan, produk, laba & HPP, COD/retur, pengiriman, wilayah, kanal, laporan.',
+      search: 'nwb analytics analisis penjualan marketplace tiktok shopee alur pesanan funnel produk laba hpp cod retur pengiriman wilayah kanal kreator laporan'
+    },
     // Operasional & Logistik
     {
       group: 'operasional',

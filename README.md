@@ -19,6 +19,7 @@ index.html          SPA Shell (landing + workspace + sidebar + iframe router)
   ├── Productive/
   │   ├── planner/taskschedule.html   Team Planner + Calendar + Timeline + Print
   │   ├── analytic/Analytic.html      SAS Analytic Dashboard
+  │   ├── nwb-analytics/index.html    NWB Analytics (marketplace TikTok & Shopee, Supabase via Edge Function berpassword)
   │   ├── latch/latch.html            LATCH Link Manager
   │   │   ├── css/style.css
   │   │   └── js/app.js              (GAS backend: https://script.google.com/macros/s/AKfycbwHxK9RHMPXuqlOmucA0GyHwzc33A6WsGeUAD0iwtaGVBSihAQaUeyg_Q7UUn7cULnp/exec)
@@ -192,6 +193,15 @@ Pengelolaan diri harian: target harian + tugas, karya mingguan per kategori, jad
 
 #### SPPD Toolbox (`Productive/ArchiveDoc/index.html`)
 Manajemen SPPD/perjalanan dinas: event, budget berwallet, transport, produk & penjualan, pengeluaran, checklist, dan laporan. Data tersimpan di browser; sinkron cloud opsional via `gas/sppdtoolbox.gs` (Supabase, skema `sppd_schema.sql`).
+
+---
+
+#### NWB Analytics (`Productive/nwb-analytics/index.html`)
+Dashboard analisis penjualan marketplace TikTok & Shopee: alur pesanan lima tahap (funnel), tren, produk/ABC, laba & HPP, perbandingan periode, pelanggan/RFM, COD/batal/retur, pengiriman, wilayah, kanal/kreator, daftar pesanan, impor Excel, dan laporan/ekspor.
+
+**Backend:** Supabase project UNITOOLS — satu baris JSON di `nwb_workspace`, diakses lewat Edge Function `nwb-api` dengan password akses (`x-nwb-password`); 10 versi cadangan di `nwb_workspace_versions`. Tanpa login Supabase; token/password tidak ada di repo.
+
+**Embedded:** sidebar internal disembunyikan, diganti dropdown `#pageNav` di header; tema light/dark mengikuti hub lewat `postMessage` (`SET_THEME`/`request-theme`/`THEME_CHANGED`).
 
 ---
 

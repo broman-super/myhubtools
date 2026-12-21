@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="id" data-theme="light">
+<head>
+<script>
+  // Anti-flash tema (standalone). Saat embedded di hub, hub yang menentukan tema lewat postMessage.
+  (function () {
+    if (window.self !== window.top) return;
+    var s = localStorage.getItem('reynahub-theme') || 'system';
+    var d = s === 'dark' ? 'dark' : s === 'light' ? 'light'
+      : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.documentElement.setAttribute('data-theme', d);
+  })();
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NWB Analytics — REYNAHUB</title>
+<link rel="stylesheet" href="../../src/styles/tools.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="sidebar">
+  <div class="brand"><span class="brandmark">N</span><div><b>NWB Analitik</b><small>Analisis Marketplace</small></div></div>
+  <nav id="nav" aria-label="Menu halaman"></nav>
+  <div class="sidefooter"><span class="dot"></span> Mode online · V2.1<br><small>Data tersimpan di Supabase</small></div>
+</aside>
+<div class="workspace">
+  <div class="nwb-topbar">
+    <span class="nwb-topbar-brand">NWB Analitik · Workspace</span>
+    <div class="nwb-topbar-actions">
+      <a class="nwb-hub-link" href="../../index.html">⤴ Kembali ke Hub</a>
+      <button id="theme-toggle" class="iconbtn" type="button" title="Ubah tema" aria-label="Ubah tema">◐</button>
+    </div>
+  </div>
+  <header>
+    <div class="topline">
+      <select id="pageNav" class="page-nav" aria-label="Pilih halaman NWB"></select>
+      <div class="topbrand">
+        <button id="mobileNav" class="iconbtn" title="Navigasi" aria-label="Buka navigasi">☰</button>
+        <div>
+          <div class="breadcrumb">Ruang Kerja <span>/</span> <span id="crumb">Ringkasan Bisnis</span></div>
+          <h1 id="title">Ringkasan Bisnis</h1>
+        </div>
+      </div>
+      <div class="topactions">
+        <button id="searchOrder" class="secondary">⌕ Cari Pesanan</button>
+        <button id="exportBtn" class="secondary">↓ Ekspor</button>
+        <button id="uploadBtn" class="primary">＋ Unggah data</button>
+      </div>
+    </div>
+    <div id="filters" class="filters">
+      <div class="segmented" id="platform" role="group" aria-label="Pilih marketplace">
+        <button data-p="ALL" class="active">Semua</button>
+        <button data-p="TikTok">TikTok</button>
+        <button data-p="Shopee">Shopee</button>
+      </div>
+      <select id="preset" aria-label="Pilihan periode">
+        <option value="all">Semua tanggal</option>
+        <option value="7">7 hari terakhir data</option>
+        <option value="30">30 hari terakhir data</option>
+        <option value="MTD">Bulan terakhir data</option>
+        <option value="prev">Bulan sebelumnya</option>
+        <option value="today">Hari ini</option>
+        <option value="yesterday">Kemarin</option>
+        <option value="custom">Rentang khusus</option>
+      </select>
+      <div class="dates">
+        <input id="start" type="date" aria-label="Mulai"><span>–</span><input id="end" type="date" aria-label="Akhir">
+      </div>
+      <select id="payment" aria-label="Metode pembayaran"><option value="ALL">Semua pembayaran</option></select>
+      <select id="status" aria-label="Status"><option value="ALL">Semua status</option></select>
+      <select id="sku" aria-label="Pilih SKU"><option value="ALL">Semua SKU</option></select>
+      <button id="reset" class="ghost">↻ Atur ulang</button>
+    </div>
+  </header>
+  <main>
+    <div class="data-strip">
+      <div><span class="dot"></span> <b id="dataLabel">Memuat data…</b> <span id="coverageLabel"></span></div>
+      <span id="saveState" aria-live="polite">Menyiapkan…</span>
+    </div>
+    <div id="page"></div>
+  </main>
+</div>
+<div id="toast" role="status"></div>
+<dialog id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="dialog-head"><h2 id="modalTitle"></h2><button id="closeModal" class="iconbtn" title="Tutup" aria-label="Tutup">×</button></div>
+  <div id="modalBody"></div>
+</dialog>
+<input type="file" id="uploadFiles" accept=".xlsx,.csv" multiple hidden aria-label="Pilih file data">
+<input type="file" id="restoreFile" accept=".json" hidden aria-label="Pilih file cadangan">
+<script src="js/engine.js"></script>
+<script src="js/files.js"></script>
+<script src="js/cloud-config.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

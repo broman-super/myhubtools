@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const src = fs.readFileSync(path.join(__dirname, '..', 'gas', 'sppdtoolbox.gs'), 'utf8');
+const src = fs.readFileSync(path.join(__dirname, '..', 'gas', 'sppdtoolbox.gs'), 'utf8').replace(/\r\n/g, '\n');
 const start = src.indexOf('function fullSave_(');
 if (start < 0) { console.error('FAIL: fullSave_ tidak ditemukan'); process.exit(1); }
 const end = src.indexOf('\n}\n', start);
