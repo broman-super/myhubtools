@@ -11,7 +11,7 @@ Dashboard analitik penjualan TikTok Shop & Shopee: alur pesanan, produk, laba & 
 - 14 halaman: Ringkasan Bisnis, Analisis Penjualan, Analisis Produk, Laba & Biaya, Perbandingan Periode, Analisis Pelanggan, COD/Batal & Retur, Pengiriman & Ketepatan Waktu, Analisis Wilayah, Kanal & Kreator, Daftar Pesanan, Kelola Data, Laporan, Pengaturan & HPP.
 - Impor banyak file XLSX/CSV (parser lokal di browser, worker normalisasi), pratinjau validasi, mode gabung/ganti.
 - Tema light/dark mengikuti `data-theme` hub; font Plus Jakarta Sans + Geomini dari `../../src/styles/tools.css`.
-- Mode standalone: punya `.nwb-topbar` (Kembali ke Hub + toggle tema); mode embedded: sidebar dan topbar internal disembunyikan, navigasi halaman lewat dropdown `#pageNav` di header.
+- Mode standalone: punya `.nwb-topbar` (Kembali ke Hub + toggle tema); mode embedded: sidebar dan topbar internal disembunyikan, navigasi halaman lewat 3 dropdown grup `#pageMenus` di desktop dan satu `<select id="pageNav">` di layar ≤860px.
 
 ## Keterkaitan
 
@@ -25,7 +25,7 @@ Dashboard analitik penjualan TikTok Shop & Shopee: alur pesanan, produk, laba & 
 
 - **Animasi dipertahankan**: blok `@keyframes`, `animation`, `transition` di `style.css` tidak boleh diubah timing/transform-nya; warna memakai token `:root`/`[data-theme="dark"]`.
 - **Token & dark mode**: 0 hex/rgba di luar blok `:root` / `[data-theme="dark"]`; warna chart di `js/app.js` memakai `var(--chart-*)`/token lain (aman di atribut SVG dan inline style).
-- **Navigasi menu**: hash/ID halaman 14 halaman, `nav`, `setPage`, dan urutan halaman stabil. `#pageNav` hanya cerminan `nav` untuk mode embedded.
+- **Navigasi menu**: hash/ID halaman 14 halaman, `nav`, `setPage`, dan urutan halaman stabil. `#pageMenus` (desktop) dan `#pageNav` (layar sempit) hanya cerminan `nav` untuk mode embedded.
 - **Vite/tool-card counts** dihubungkan dari `ToolCard.configs`; jangan hardcode jumlah modul.
 - **Password**: jangan menaruh password/token asli di repo; Edge Function membandingkan SHA-256 password dengan `nwb_api_keys.token_hash`.
 - **Data sensitif**: `js/sample.js`, `data awal/`, `NWB-backup*.json` tidak boleh ikut ke repo publik.

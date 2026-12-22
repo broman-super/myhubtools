@@ -157,13 +157,27 @@ body.nwb-locked .workspace{margin-left:0}
 .nwb-hub-link{text-decoration:none;color:var(--text);border:1px solid var(--border);border-radius:var(--radius-sm);padding:6px 10px;font-weight:600;background:var(--surface)}
 .nwb-hub-link:hover{background:var(--primary-soft);color:var(--primary)}
 .page-nav{display:none;max-width:260px;font-weight:600}
+.page-menus{display:none;align-items:center;gap:4px}
+.page-menu{position:relative}
+.page-menu-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 11px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text);font:inherit;font-size:12px;font-weight:650;white-space:nowrap;cursor:pointer}
+.page-menu-btn:hover{background:var(--primary-soft)}
+.page-menu-btn[aria-expanded="true"]{background:var(--primary-soft);color:var(--primary-ink);border-color:var(--primary-light)}
+.page-menu-btn>span{font-size:10px;color:var(--muted)}
+.page-menu-btn[aria-expanded="true"]>span{color:var(--primary-ink)}
+.page-menu-list{position:absolute;top:calc(100% + 4px);left:0;z-index:30;min-width:230px;max-width:min(320px,calc(100vw - 24px));display:grid;gap:2px;padding:6px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-md);box-shadow:var(--shadow-md)}
+.page-menu-list[hidden]{display:none}
+.page-menu-item{display:flex;align-items:center;width:100%;padding:8px 10px;border:0;border-radius:var(--radius-sm);background:transparent;color:var(--text);font:inherit;font-size:12px;font-weight:600;text-align:left;cursor:pointer;white-space:normal}
+.page-menu-item:hover{background:var(--primary-soft)}
+.page-menu-item.active,.page-menu-item[aria-current="page"]{background:var(--primary-soft);color:var(--primary-ink);font-weight:700}
 body.is-embedded .nwb-topbar,html.embedded-in-hub .nwb-topbar{display:none!important}
 body.is-embedded #sidebar{display:none!important}
 body.is-embedded .workspace{margin-left:0}
-body.is-embedded .page-nav{display:block}
+body.is-embedded .page-nav{display:none}
+body.is-embedded .page-menus{display:flex}
 body.is-embedded .topbrand{display:none!important}
 body.is-embedded .topline{padding-top:12px}
 body.is-embedded header{top:0}
+@media(max-width:860px){body.is-embedded .page-menus{display:none}body.is-embedded .page-nav{display:block}}
 @media(max-width:800px){.nwb-topbar{padding:6px 16px}.page-nav{max-width:48vw}}
 
 

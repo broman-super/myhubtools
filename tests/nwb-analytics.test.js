@@ -204,3 +204,62 @@ test('print mereset token gelap dan menyembunyikan topbar standalone', () => {
   assert.match(printCss, /--primary-ink:#cc0000/);
   assert.match(printCss, /--funnel-1:#245ca6;--funnel-2:#1d4ed8;--funnel-3:#0f766e;--funnel-4:#047857;--funnel-5:#17724e/);
 });
+
+test('navigasi embedded memakai dropdown per grup di desktop dan select di layar sempit', () => {
+  assert.match(html, /<div id="pageMenus" class="page-menus" role="navigation" aria-label="Navigasi halaman NWB"><\/div>/);
+  assert.match(html, /<select id="pageNav" class="page-nav" aria-label="Pilih halaman NWB"><\/select>/);
+  assert.match(css, /body\.is-embedded \.page-menus\{display:flex\}/);
+  assert.match(css, /body\.is-embedded \.page-nav\{display:none\}/);
+  assert.match(css, /@media\(max-width:860px\)\{body\.is-embedded \.page-menus\{display:none\}body\.is-embedded \.page-nav\{display:block\}\}/);
+  assert.match(app, /pm\.innerHTML=nav\.map/);
+  assert.match(app, /class="page-menu-btn"[^']*aria-expanded="false"/);
+  assert.match(app, /aria-controls="pageMenu/);
+  assert.match(app, /aria-current/);
+  assert.match(app, /e\.key==='Escape'/);
+});
+
+test('normalisasi Excel membuang item duplikat dalam pesanan yang sama', () => {
+  const E = require(path.join(dir, 'js', 'engine.js'));
+  const H = ['Order ID', 'Order Status', 'Created Time', 'Order Amount', 'Quantity', 'Seller SKU', 'Product Name', 'Variation'];
+  const base = ['1001', 'Selesai', '2026-01-02 10:00:00', 100000, 1, 'SKU-A', 'Kaos', 'Merah'];
+  const dup = ['1001', 'Selesai', '2026-01-02 10:00:00', 100000, 1, 'SKU-A', ' Kaos ', 'Merah'];
+  const r = E.normalize([H, base, dup], 'dup.csv');
+  assert.equal(r.orders.length, 1);
+  assert.equal(r.orders[0].items.length, 1, 'baris item duplikat tidak boleh digandakan');
+  assert.equal(r.diagnostics.rawQty, 1);
+  assert.equal(r.diagnostics.duplicateItems, 1);
+  assert.ok(r.diagnostics.warnings >= 1, 'duplikat item harus dilaporkan sebagai peringatan');
+});
+
+test('normalisasi Excel tetap menyimpan SKU atau variasi berbeda dalam satu pesanan', () => {
+  const E = require(path.join(dir, 'js', 'engine.js'));
+  const H = ['Order ID', 'Order Status', 'Created Time', 'Order Amount', 'Quantity', 'Seller SKU', 'Product Name', 'Variation'];
+  const a = ['1001', 'Selesai', '2026-01-02 10:00:00', 200000, 1, 'SKU-A', 'Kaos', 'Merah'];
+  const b = ['1001', 'Selesai', '2026-01-02 10:00:00', 200000, 1, 'SKU-A', 'Kaos', 'Biru'];
+  const c = ['1001', 'Selesai', '2026-01-02 10:00:00', 200000, 1, 'SKU-B', 'Celana', 'Hitam'];
+  const r = E.normalize([H, a, b, c], 'multi.csv');
+  assert.equal(r.orders.length, 1);
+  assert.equal(r.orders[0].items.length, 3);
+  assert.equal(r.diagnostics.rawQty, 3);
+  assert.equal(r.diagnostics.duplicateItems, 0);
+});
+
+test('merge lintas file dan impor ulang tidak menggandakan pesanan', () => {
+  const E = require(path.join(dir, 'js', 'engine.js'));
+  const H = ['Order ID', 'Order Status', 'Created Time', 'Order Amount', 'Quantity', 'Seller SKU', 'Product Name', 'Variation'];
+  const row = ['2001', 'Selesai', '2026-02-01 09:00:00', 50000, 1, 'SKU-X', 'Topi', 'Hitam'];
+  const a = E.normalize([H, row], 'a.csv');
+  const b = E.normalize([H, row], 'b.csv');
+  const cross = E.merge(a.orders, b.orders);
+  assert.equal(cross.orders.length, 1);
+  assert.equal(cross.stats.skipped, 1);
+  const again = E.merge(cross.orders, b.orders);
+  assert.equal(again.orders.length, 1);
+  assert.equal(again.stats.skipped, 1);
+});
+
+test('pratinjau impor menghitung duplikat antar file yang diunggah bersamaan', () => {
+  assert.match(app, /cross\.skipped\+=r\.stats\.skipped/);
+  assert.match(app, /merge\.stats\.skipped\+=cross\.skipped/);
+  assert.match(app, /p\.crossStats=cross/);
+});
