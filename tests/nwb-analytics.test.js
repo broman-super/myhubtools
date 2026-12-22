@@ -57,15 +57,18 @@ test('toast dark mode memakai token dengan kontras AA', () => {
   assert.match(css, /#toast\{[^}]*color:var\(--toast-text\)/);
 });
 
-test('tombol primary memakai tinta gelap yang kontras di kedua tema', () => {
+test('tombol primary memakai pasangan warna yang terbaca di kedua tema', () => {
   for (const theme of ['light', 'dark']) {
-    const ink = need(theme, 'stamp-ink');
-    for (const key of ['primary', 'primary-light']) {
-      const bg = need(theme, key);
-      assert.ok(contrast(ink, bg) >= 4.5, `${theme} stamp-ink di --${key}: ${contrast(ink, bg).toFixed(2)}`);
-    }
+    const bg = need(theme, 'primary-action');
+    const hover = need(theme, 'primary-action-hover');
+    const ink = need(theme, 'primary-action-ink');
+    assert.ok(contrast(bg, ink) >= 4.5, `${theme} primary-action vs ink: ${contrast(bg, ink).toFixed(2)}`);
+    assert.ok(contrast(hover, ink) >= 4.5, `${theme} primary-action-hover vs ink: ${contrast(hover, ink).toFixed(2)}`);
+    assert.ok(contrast(bg, need(theme, 'surface')) >= 3, `${theme} batas tombol primary di surface: ${contrast(bg, need(theme, 'surface')).toFixed(2)}`);
+    assert.ok(contrast(bg, need(theme, 'bg')) >= 3, `${theme} batas tombol primary di bg: ${contrast(bg, need(theme, 'bg')).toFixed(2)}`);
   }
-  assert.match(css, /\.primary\{[^}]*color:var\(--stamp-ink\)/);
+  assert.match(css, /\.primary\{[^}]*background:var\(--primary-action\)[^}]*color:var\(--primary-action-ink\)/);
+  assert.match(css, /\.primary:hover\{[^}]*background:var\(--primary-action-hover\)/);
 });
 
 test('link dan kontrol aktif memakai --primary-ink yang kontras', () => {
@@ -256,6 +259,68 @@ test('merge lintas file dan impor ulang tidak menggandakan pesanan', () => {
   const again = E.merge(cross.orders, b.orders);
   assert.equal(again.orders.length, 1);
   assert.equal(again.stats.skipped, 1);
+});
+
+test('kartu ekspor laporan tersusun satu baris di desktop', () => {
+  const start = app.indexOf('function reports(');
+  const end = app.indexOf('function settings(', start);
+  const fn = app.slice(start, end);
+  assert.ok(start > 0 && end > start, 'fungsi reports tidak ditemukan');
+  assert.match(fn, /<div class="grid reports-grid">/, 'keempat kartu ekspor harus dalam satu grid');
+  assert.equal((fn.match(/class="grid reports-grid"/g) || []).length, 1);
+  for (const id of ['fullExport', 'rawExport', 'csvExport', 'printReport']) assert.ok(fn.includes(`id="${id}"`), 'tombol hilang: ' + id);
+  assert.match(css, /\.grid\.reports-grid\{grid-template-columns:repeat\(4,minmax\(0,1fr\)\)\}/);
+  assert.match(css, /\.reports-grid>\.card\{display:flex;flex-direction:column\}/);
+  assert.match(css, /\.reports-grid>\.card>\.primary\{margin-block-start:auto;align-self:flex-start\}/);
+  assert.match(css, /@media\(max-width:1000px\)\{\.grid\.reports-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}\}/);
+  assert.match(css, /@media\(max-width:560px\)\{\.grid\.reports-grid\{grid-template-columns:1fr\}\}/);
+});
+
+test('segmen donut digambar dengan rotasi masing-masing tanpa dashoffset negatif', () => {
+  const start = app.indexOf('function donut(');
+  const end = app.indexOf('function series(', start);
+  const fn = app.slice(start, end);
+  assert.ok(start > 0 && end > start, 'fungsi donut tidak ditemukan');
+  assert.ok(!/stroke-dashoffset/.test(fn), 'donut tidak boleh memakai dashoffset negatif');
+  assert.match(fn, /angle=-90\+offset\/C\*360/);
+  assert.match(fn, /stroke-dasharray="'\+len\+' '\+\(C-len\)/);
+  assert.match(fn, /C-len<\.001\?''/);
+});
+
+test('panduan unduh menghitung mulai dari order terakhir + 1 hari', () => {
+  const start = app.indexOf('function downloadGuide(');
+  const end = app.indexOf('function downloadPanel(', start);
+  assert.ok(start > 0 && end > start, 'fungsi downloadGuide/downloadPanel tidak ditemukan');
+  const E = require(path.join(dir, 'js', 'engine.js'));
+  const range = orders => { const days = orders.map(o => o.created.day).sort(); return [days[0] || '', days.at(-1) || '']; };
+  const fn = new Function('range', 'E', app.slice(start, end) + ';return downloadGuide;')(range, E);
+  const orders = [{ created: { day: '2026-10-05' } }, { created: { day: '2026-11-30' } }, { created: { day: '2026-09-01' } }];
+  const g = fn(orders, '2026-12-22');
+  assert.equal(g.first, '2026-09-01');
+  assert.equal(g.last, '2026-11-30');
+  assert.equal(g.next, '2026-12-01');
+  assert.equal(g.fresh, true);
+  assert.equal(g.from, '2026-12-01');
+  assert.equal(g.to, '2026-12-22');
+  const today = fn(orders, '2026-11-30');
+  assert.equal(today.next, '2026-12-01');
+  assert.equal(today.fresh, false);
+  assert.equal(today.from, '2026-11-30');
+  assert.equal(today.to, '2026-11-30');
+  const empty = fn([], '2026-12-22');
+  assert.equal(empty.empty, true);
+  assert.equal(empty.last, '');
+});
+
+test('UI menampilkan order terakhir database dan panduan tanggal unduh', () => {
+  assert.match(html, /id="latestLabel"/);
+  assert.match(app, /latestLabel/);
+  assert.match(app, /Panduan unduh data terbaru/);
+  assert.match(app, /Order terakhir di database/);
+  assert.match(app, /Mulai unduh marketplace/);
+  assert.match(app, /downloadPanel\(\)/);
+  assert.match(app, /function downloadHint\(/);
+  assert.match(app, /Data terakhir di database:/);
 });
 
 test('pratinjau impor menghitung duplikat antar file yang diunggah bersamaan', () => {

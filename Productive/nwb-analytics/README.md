@@ -10,6 +10,7 @@ Dashboard analitik penjualan TikTok Shop & Shopee: alur pesanan, produk, laba & 
 
 - 14 halaman: Ringkasan Bisnis, Analisis Penjualan, Analisis Produk, Laba & Biaya, Perbandingan Periode, Analisis Pelanggan, COD/Batal & Retur, Pengiriman & Ketepatan Waktu, Analisis Wilayah, Kanal & Kreator, Daftar Pesanan, Kelola Data, Laporan, Pengaturan & HPP.
 - Impor banyak file XLSX/CSV (parser lokal di browser, worker normalisasi), pratinjau validasi, mode gabung/ganti.
+- **Panduan unduh data terbaru:** order terakhir di database, tanggal mulai unduh marketplace (H+1), rentang sampai hari ini (WIB), dan saran sertakan ulang tanggal terakhir untuk pembaruan status; tampil di Kelola Data, modal unggah, dan data strip.
 - Tema light/dark mengikuti `data-theme` hub; font Plus Jakarta Sans + Geomini dari `../../src/styles/tools.css`.
 - Mode standalone: punya `.nwb-topbar` (Kembali ke Hub + toggle tema); mode embedded: sidebar dan topbar internal disembunyikan, navigasi halaman lewat 3 dropdown grup `#pageMenus` di desktop dan satu `<select id="pageNav">` di layar ≤860px.
 
