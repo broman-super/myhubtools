@@ -1,7 +1,22 @@
 use std::collections::BTreeSet;
 
+use chrono::{DateTime, FixedOffset, Utc};
+
 use crate::model::Project;
 use crate::tree::effective_status;
+
+/// Tanggal `YYYY-MM-DD` dalam zona Asia/Jakarta (WIB, UTC+7).
+pub fn ymd_wib(utc: DateTime<Utc>) -> String {
+    match FixedOffset::east_opt(7 * 3600) {
+        Some(offset) => utc.with_timezone(&offset).format("%Y-%m-%d").to_string(),
+        None => utc.format("%Y-%m-%d").to_string(),
+    }
+}
+
+/// Hari ini (WIB) dalam format `YYYY-MM-DD`, tidak bergantung zona mesin.
+pub fn today_wib() -> String {
+    ymd_wib(Utc::now())
+}
 
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SyncBatch {
@@ -116,6 +131,22 @@ mod tests {
     use super::*;
     use crate::model::Milestone;
     use serde_json::json;
+
+    #[test]
+    fn ymd_wib_date_changes_at_17_utc() {
+        let before = DateTime::parse_from_rfc3339("2026-06-01T16:59:59Z")
+            .expect("rfc3339")
+            .with_timezone(&Utc);
+        let after = DateTime::parse_from_rfc3339("2026-06-01T17:00:00Z")
+            .expect("rfc3339")
+            .with_timezone(&Utc);
+        assert_eq!(ymd_wib(before), "2026-06-01");
+        assert_eq!(ymd_wib(after), "2026-06-02");
+
+        let today = today_wib();
+        assert_eq!(today.len(), 10);
+        assert!(chrono::NaiveDate::parse_from_str(&today, "%Y-%m-%d").is_ok());
+    }
 
     fn project(id: &str, name: &str, code: &str, status: &str) -> Project {
         Project {

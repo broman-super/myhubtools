@@ -47,7 +47,7 @@ pub fn Dashboard(
     let mut status_filter = use_signal(|| "all".to_string());
     let mut show_archived = use_signal(|| false);
 
-    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let today = crate::state::today_wib();
 
     let content: Element = match status {
         LoadStatus::Loading => rsx! {
@@ -187,7 +187,7 @@ pub fn Dashboard(
 
 #[component]
 fn ProjectCard(project: Project, on_open: EventHandler<String>) -> Element {
-    let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+    let today = crate::state::today_wib();
     let effective = effective_status(&project, &today).to_string();
     let (done, total) = checklist_progress(&project);
     let pct = if total > 0 {

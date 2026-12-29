@@ -1,6 +1,7 @@
-use chrono::{Local, NaiveDate};
+use chrono::NaiveDate;
 
 use crate::model::Project;
+use crate::state::today_wib;
 use crate::tree::flatten;
 
 const DAY_MS: i64 = 86_400_000;
@@ -45,9 +46,11 @@ fn date_ts(d: NaiveDate) -> i64 {
 }
 
 /// Posisi bar timeline per milestone bertanggal, meniru `TimelineView` web.
-/// `today` berformat `YYYY-MM-DD`; bila tidak valid jatuh ke tanggal lokal hari ini.
+/// `today` berformat `YYYY-MM-DD`; bila tidak valid jatuh ke hari ini WIB.
 pub fn timeline_bars(project: &Project, today: &str) -> TimelineData {
-    let today_date = parse_ymd(today).unwrap_or_else(|| Local::now().date_naive());
+    let today_date = parse_ymd(today)
+        .or_else(|| parse_ymd(&today_wib()))
+        .unwrap_or_default();
     let today_ts = date_ts(today_date);
     let today_str = today_date.format("%Y-%m-%d").to_string();
 
