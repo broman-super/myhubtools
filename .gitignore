@@ -74,3 +74,6 @@ Productive/nwb-analytics/js/sample.js
 Productive/nwb-analytics/data awal/
 Productive/nwb-analytics/NWB-backup*.json
 Productive/nwb-analytics/nwb-private-link.txt
+
+# SDD workspace (scratch lokal)
+/.superpowers/
