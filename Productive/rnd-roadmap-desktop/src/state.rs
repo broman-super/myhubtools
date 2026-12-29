@@ -29,18 +29,18 @@ impl SaveQueue {
     pub fn take_batch(&mut self, projects: &[Project]) -> Option<SyncBatch> {
         let dirty = std::mem::take(&mut self.dirty);
         let deletes = std::mem::take(&mut self.pending_deletes);
-        if dirty.is_empty() && deletes.is_empty() {
-            return None;
+        let mut rows = Vec::new();
+        let mut missing = BTreeSet::new();
+        for id in dirty {
+            match projects.iter().find(|p| p.id == id) {
+                Some(p) => rows.push((id, p.clone())),
+                // Id belum ada di daftar (mis. view terfilter): simpan untuk batch berikutnya.
+                None => {
+                    missing.insert(id);
+                }
+            }
         }
-        let rows: Vec<(String, Project)> = dirty
-            .into_iter()
-            .filter_map(|id| {
-                projects
-                    .iter()
-                    .find(|p| p.id == id)
-                    .map(|p| (id.clone(), p.clone()))
-            })
-            .collect();
+        self.dirty = missing;
         if rows.is_empty() && deletes.is_empty() {
             return None;
         }
@@ -166,11 +166,36 @@ mod tests {
         assert!(!queue.is_dirty());
         assert!(queue.take_batch(&projects).is_none());
 
-        // id dirty yang tidak ada di daftar projects tidak dikirim dan tidak tertahan dirty.
+        // id dirty yang tidak ada di daftar projects tidak dikirim, tetapi tetap dirty.
         queue.mark_dirty("tidak-ada");
         assert!(queue.is_dirty());
         assert!(queue.take_batch(&projects).is_none());
+        assert!(queue.is_dirty());
+    }
+
+    #[test]
+    fn take_batch_keeps_unknown_dirty_ids_until_project_present() {
+        let mut projects = vec![project("A", "Proyek A", "PA", "On Track")];
+        let mut queue = SaveQueue::new();
+        queue.mark_dirty("A");
+        queue.mark_dirty("baru");
+
+        // "baru" belum ada di projects: hanya A yang terkirim, "baru" tetap dirty.
+        let batch = queue.take_batch(&projects).expect("batch A");
+        let row_ids: Vec<&str> = batch.rows.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(row_ids, vec!["A"]);
+        assert!(queue.is_dirty());
+        assert!(queue.take_batch(&projects).is_none());
+        assert!(queue.is_dirty());
+
+        // Setelah proyek baru masuk daftar, take_batch berikutnya mengirimnya.
+        projects.push(project("baru", "Proyek Baru", "PB", "On Track"));
+        let next = queue.take_batch(&projects).expect("batch baru");
+        let row_ids: Vec<&str> = next.rows.iter().map(|(id, _)| id.as_str()).collect();
+        assert_eq!(row_ids, vec!["baru"]);
+        assert_eq!(next.rows[0].1.name, "Proyek Baru");
         assert!(!queue.is_dirty());
+        assert!(queue.take_batch(&projects).is_none());
     }
 
     #[test]
