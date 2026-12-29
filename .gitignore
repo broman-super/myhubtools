@@ -77,3 +77,6 @@ Productive/nwb-analytics/nwb-private-link.txt
 
 # SDD workspace (scratch lokal)
 /.superpowers/
+
+# Rust build target (RND Roadmap Desktop)
+Productive/rnd-roadmap-desktop/target/
