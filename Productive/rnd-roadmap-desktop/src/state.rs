@@ -2,8 +2,10 @@ use std::collections::BTreeSet;
 
 use chrono::{DateTime, FixedOffset, Utc};
 
-use crate::model::Project;
-use crate::tree::effective_status;
+use crate::model::{new_id, ChecklistItem, Milestone, Project};
+use crate::tree::{
+    effective_status, find_milestone_mut, remove_milestone, soft_delete, toggle_checklist,
+};
 
 /// Tanggal `YYYY-MM-DD` dalam zona Asia/Jakarta (WIB, UTC+7).
 pub fn ymd_wib(utc: DateTime<Utc>) -> String {
@@ -126,10 +128,254 @@ pub fn filter_projects<'a>(
         .collect()
 }
 
+fn find_project_mut<'a>(projects: &'a mut [Project], id: &str) -> Option<&'a mut Project> {
+    projects.iter_mut().find(|p| p.id == id)
+}
+
+fn prepare_new_milestone(mut milestone: Milestone, today: &str) -> Milestone {
+    if milestone.id.trim().is_empty() {
+        milestone.id = new_id();
+    }
+    if milestone.status.trim().is_empty() {
+        milestone.status = "Belum mulai".to_string();
+    }
+    milestone.completed_at = (milestone.status == "Selesai").then(|| today.to_string());
+    milestone
+}
+
+pub fn project_add(projects: &mut Vec<Project>, queue: &mut SaveQueue, mut project: Project) -> String {
+    if project.id.trim().is_empty() {
+        project.id = new_id();
+    }
+    if project.status.trim().is_empty() {
+        project.status = "Ideation".to_string();
+    }
+    let id = project.id.clone();
+    projects.push(project);
+    queue.mark_dirty(&id);
+    id
+}
+
+/// Perbarui field yang dapat diedit; `milestones`, `trashedAt`, dan field asing tetap utuh.
+pub fn project_update_fields(
+    projects: &mut [Project],
+    queue: &mut SaveQueue,
+    id: &str,
+    fields: Project,
+) -> bool {
+    let Some(p) = find_project_mut(projects, id) else {
+        return false;
+    };
+    p.name = fields.name;
+    p.code = fields.code;
+    p.category = fields.category;
+    p.description = fields.description;
+    p.status = fields.status;
+    p.priority = fields.priority;
+    p.tags = fields.tags;
+    p.start_date = fields.start_date;
+    p.target_release_date = fields.target_release_date;
+    p.archived = fields.archived;
+    queue.mark_dirty(&p.id);
+    true
+}
+
+pub fn project_soft_delete(
+    projects: &mut [Project],
+    queue: &mut SaveQueue,
+    id: &str,
+    now_iso: &str,
+) -> bool {
+    let Some(p) = find_project_mut(projects, id) else {
+        return false;
+    };
+    soft_delete(p, now_iso);
+    queue.mark_dirty(&p.id);
+    true
+}
+
+pub fn milestone_add(
+    projects: &mut [Project],
+    queue: &mut SaveQueue,
+    project_id: &str,
+    milestone: Milestone,
+    today: &str,
+) -> Option<String> {
+    let p = find_project_mut(projects, project_id)?;
+    let milestone = prepare_new_milestone(milestone, today);
+    let id = milestone.id.clone();
+    p.milestones.push(milestone);
+    queue.mark_dirty(project_id);
+    Some(id)
+}
+
+pub fn milestone_add_child(
+    projects: &mut [Project],
+    queue: &mut SaveQueue,
+    project_id: &str,
+    parent_id: &str,
+    milestone: Milestone,
+    today: &str,
+) -> Option<String> {
+    let p = find_project_mut(projects, project_id)?;
+    let parent = find_milestone_mut(&mut p.milestones, parent_id)?;
+    let milestone = prepare_new_milestone(milestone, today);
+    let id = milestone.id.clone();
+    parent.children.push(milestone);
+    queue.mark_dirty(project_id);
+    Some(id)
+}
+
+pub fn milestone_update(
+    projects: &mut [Project],
+    queue: &mut SaveQueue,
+    project_id: &str,
+    milestone_id: &str,
+    fields: Milestone,
+    today: &str,
+) -> bool {
+    let Some(p) = find_project_mut(projects, project_id) else {
+        return false;
+    };
+    let Some(m) = find_milestone_mut(&mut p.milestones, milestone_id) else {
+        return false;
+    };
+    let was_done = m.status == "Selesai";
+    m.title = fields.title;
+    m.description = fields.description;
+    m.status = fields.status;
+    m.target_date = fields.target_date;
+    if m.status == "Selesai" {
+        if !was_done || m.completed_at.is_none() {
+            m.completed_at = Some(today.to_string());
+        }
+    } else {
+        m.completed_at = None;
+    }
+    queue.mark_dirty(project_id);
+    true
+}
+
+pub fn milestone_delete(
+    projects: &mut [Project],
+    queue: &mut SaveQueue,
+    project_id: &str,
+    milestone_id: &str,
+) -> bool {
+    let Some(p) = find_project_mut(projects, project_id) else {
+        return false;
+    };
+    if remove_milestone(&mut p.milestones, milestone_id) {
+        queue.mark_dirty(project_id);
+        true
+    } else {
+        false
+    }
+}
+
+pub fn checklist_add(
+    projects: &mut [Project],
+    queue: &mut SaveQueue,
+    project_id: &str,
+    milestone_id: &str,
+    mut item: ChecklistItem,
+    today: &str,
+) -> Option<String> {
+    let p = find_project_mut(projects, project_id)?;
+    let milestone = find_milestone_mut(&mut p.milestones, milestone_id)?;
+    if item.id.trim().is_empty() {
+        item.id = new_id();
+    }
+    item.completed_at = item.is_completed.then(|| today.to_string());
+    let id = item.id.clone();
+    milestone.checklist.push(item);
+    queue.mark_dirty(project_id);
+    Some(id)
+}
+
+pub fn checklist_toggle(
+    projects: &mut [Project],
+    queue: &mut SaveQueue,
+    project_id: &str,
+    milestone_id: &str,
+    item_id: &str,
+    today: &str,
+) -> bool {
+    let Some(p) = find_project_mut(projects, project_id) else {
+        return false;
+    };
+    let Some(m) = find_milestone_mut(&mut p.milestones, milestone_id) else {
+        return false;
+    };
+    if toggle_checklist(m, item_id, today) {
+        queue.mark_dirty(project_id);
+        true
+    } else {
+        false
+    }
+}
+
+pub fn checklist_update(
+    projects: &mut [Project],
+    queue: &mut SaveQueue,
+    project_id: &str,
+    milestone_id: &str,
+    item_id: &str,
+    fields: ChecklistItem,
+    today: &str,
+) -> bool {
+    let Some(p) = find_project_mut(projects, project_id) else {
+        return false;
+    };
+    let Some(m) = find_milestone_mut(&mut p.milestones, milestone_id) else {
+        return false;
+    };
+    let Some(item) = m.checklist.iter_mut().find(|c| c.id == item_id) else {
+        return false;
+    };
+    let was_done = item.is_completed;
+    item.title = fields.title;
+    item.notes = fields.notes;
+    item.is_completed = fields.is_completed;
+    if item.is_completed {
+        if !was_done || item.completed_at.is_none() {
+            item.completed_at = Some(today.to_string());
+        }
+    } else {
+        item.completed_at = None;
+    }
+    queue.mark_dirty(project_id);
+    true
+}
+
+pub fn checklist_delete(
+    projects: &mut [Project],
+    queue: &mut SaveQueue,
+    project_id: &str,
+    milestone_id: &str,
+    item_id: &str,
+) -> bool {
+    let Some(p) = find_project_mut(projects, project_id) else {
+        return false;
+    };
+    let Some(m) = find_milestone_mut(&mut p.milestones, milestone_id) else {
+        return false;
+    };
+    let before = m.checklist.len();
+    m.checklist.retain(|c| c.id != item_id);
+    if m.checklist.len() != before {
+        queue.mark_dirty(project_id);
+        true
+    } else {
+        false
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Milestone;
+    use crate::model::{ChecklistItem, Milestone};
+    use crate::tree::flatten;
     use serde_json::json;
 
     #[test]
@@ -374,5 +620,455 @@ mod tests {
             vec!["p3"]
         );
         assert!(filter_projects(&projects, "tidak ada", "all", true, today).is_empty());
+    }
+
+    fn find_ms<'a>(projects: &'a [Project], pid: &str, mid: &str) -> &'a Milestone {
+        let p = projects.iter().find(|p| p.id == pid).expect("proyek");
+        flatten(&p.milestones)
+            .into_iter()
+            .find(|(_, m)| m.id == mid)
+            .map(|(_, m)| m)
+            .expect("milestone")
+    }
+
+    #[test]
+    fn project_add_fills_defaults_and_marks_dirty() {
+        let mut projects = Vec::new();
+        let mut queue = SaveQueue::new();
+
+        let id = project_add(&mut projects, &mut queue, Project::default());
+        assert!(id.starts_with("id-"));
+        assert_eq!(projects.len(), 1);
+        let p = &projects[0];
+        assert_eq!(p.id, id);
+        assert_eq!(p.status, "Ideation");
+        assert!(!p.archived);
+        assert!(p.milestones.is_empty());
+        assert!(queue.is_dirty());
+
+        let batch = queue.take_batch(&projects).expect("batch baru");
+        assert_eq!(batch.rows.len(), 1);
+        assert_eq!(batch.rows[0].0, id);
+
+        let explicit = Project {
+            id: "p2".into(),
+            name: "Proyek Dua".into(),
+            status: "On Track".into(),
+            ..Default::default()
+        };
+        let id2 = project_add(&mut projects, &mut queue, explicit);
+        assert_eq!(id2, "p2");
+        assert_eq!(projects[1].status, "On Track");
+    }
+
+    #[test]
+    fn project_update_fields_preserves_unknown_fields_and_marks_dirty() {
+        let mut extra = serde_json::Map::new();
+        extra.insert("evaluations".into(), json!([{ "id": "e1", "score": 5 }]));
+        extra.insert("history".into(), json!([{ "at": "2026-01-01", "by": "web" }]));
+        let mut projects = vec![Project {
+            id: "p1".into(),
+            name: "Lama".into(),
+            status: "Ideation".into(),
+            milestones: vec![Milestone {
+                id: "m1".into(),
+                title: "Riset".into(),
+                ..Default::default()
+            }],
+            extra,
+            ..Default::default()
+        }];
+        let mut queue = SaveQueue::new();
+
+        let fields = Project {
+            name: "Baru".into(),
+            code: "KD-1".into(),
+            category: "IoT".into(),
+            description: "Deskripsi baru".into(),
+            status: "On Track".into(),
+            priority: "P1".into(),
+            tags: vec!["sensor".into(), "iot".into()],
+            start_date: "2026-01-01".into(),
+            target_release_date: "2026-06-01".into(),
+            archived: true,
+            ..Default::default()
+        };
+        assert!(project_update_fields(&mut projects, &mut queue, "p1", fields));
+        let p = &projects[0];
+        assert_eq!(p.id, "p1");
+        assert_eq!(p.name, "Baru");
+        assert_eq!(p.code, "KD-1");
+        assert_eq!(p.category, "IoT");
+        assert_eq!(p.description, "Deskripsi baru");
+        assert_eq!(p.status, "On Track");
+        assert_eq!(p.priority, "P1");
+        assert_eq!(p.tags, vec!["sensor".to_string(), "iot".to_string()]);
+        assert_eq!(p.start_date, "2026-01-01");
+        assert_eq!(p.target_release_date, "2026-06-01");
+        assert!(p.archived);
+        assert_eq!(p.milestones.len(), 1);
+        assert_eq!(p.extra.get("evaluations"), Some(&json!([{ "id": "e1", "score": 5 }])));
+        assert_eq!(
+            p.extra.get("history"),
+            Some(&json!([{ "at": "2026-01-01", "by": "web" }]))
+        );
+        assert!(queue.is_dirty());
+
+        let mut queue2 = SaveQueue::new();
+        let mut projects2 = vec![project("p1", "A", "A1", "On Track")];
+        assert!(!project_update_fields(
+            &mut projects2,
+            &mut queue2,
+            "tidak-ada",
+            Project::default()
+        ));
+        assert!(!queue2.is_dirty());
+    }
+
+    #[test]
+    fn project_soft_delete_marks_dirty_and_hides_project() {
+        let mut projects = vec![
+            project("p1", "Proyek Satu", "P1", "On Track"),
+            project("p2", "Proyek Dua", "P2", "On Track"),
+        ];
+        let mut queue = SaveQueue::new();
+
+        assert!(project_soft_delete(
+            &mut projects,
+            &mut queue,
+            "p1",
+            "2026-06-01T03:15:00.000Z"
+        ));
+        assert_eq!(
+            projects[0].trashed_at.as_deref(),
+            Some("2026-06-01T03:15:00.000Z")
+        );
+        assert!(projects[0].is_trashed());
+        assert!(queue.is_dirty());
+        assert_eq!(dashboard_summary(&projects, "2026-06-01").total, 1);
+        assert!(filter_projects(&projects, "", "all", true, "2026-06-01")
+            .iter()
+            .all(|p| p.id != "p1"));
+
+        let mut queue2 = SaveQueue::new();
+        assert!(!project_soft_delete(&mut projects, &mut queue2, "tidak-ada", "x"));
+        assert!(!queue2.is_dirty());
+    }
+
+    #[test]
+    fn milestone_add_child_update_delete_and_completion() {
+        let mut projects = vec![project("p1", "Proyek", "P1", "On Track")];
+        let mut queue = SaveQueue::new();
+
+        let mut extra = serde_json::Map::new();
+        extra.insert("evaluations".into(), json!([{ "id": "e1", "score": 4 }]));
+        let ms = Milestone {
+            title: "Riset".into(),
+            status: "Berjalan".into(),
+            target_date: "2026-07-01".into(),
+            extra,
+            ..Default::default()
+        };
+        let mid = milestone_add(&mut projects, &mut queue, "p1", ms, "2026-06-01").expect("tambah");
+        assert!(mid.starts_with("id-"));
+        assert!(queue.is_dirty());
+
+        let child = milestone_add_child(
+            &mut projects,
+            &mut queue,
+            "p1",
+            &mid,
+            Milestone {
+                title: "Sub Riset".into(),
+                ..Default::default()
+            },
+            "2026-06-01",
+        )
+        .expect("tambah sub");
+        assert!(child.starts_with("id-"));
+        assert_ne!(child, mid);
+        {
+            let sub = find_ms(&projects, "p1", &child);
+            assert_eq!(sub.status, "Belum mulai");
+            assert_eq!(sub.completed_at, None);
+        }
+
+        queue.take_batch(&projects);
+        let fields = Milestone {
+            title: "Riset v2".into(),
+            description: "Deskripsi".into(),
+            status: "Selesai".into(),
+            target_date: "2026-07-02".into(),
+            ..Default::default()
+        };
+        assert!(milestone_update(
+            &mut projects,
+            &mut queue,
+            "p1",
+            &mid,
+            fields,
+            "2026-06-15"
+        ));
+        assert!(queue.is_dirty());
+        {
+            let root = find_ms(&projects, "p1", &mid);
+            assert_eq!(root.title, "Riset v2");
+            assert_eq!(root.description, "Deskripsi");
+            assert_eq!(root.status, "Selesai");
+            assert_eq!(root.target_date, "2026-07-02");
+            assert_eq!(root.completed_at.as_deref(), Some("2026-06-15"));
+            assert_eq!(root.children.len(), 1);
+            assert_eq!(root.children[0].id, child);
+            assert_eq!(root.extra.get("evaluations"), Some(&json!([{ "id": "e1", "score": 4 }])));
+        }
+
+        // Edit judul saat tetap Selesai tidak menimpa completedAt.
+        let keep = Milestone {
+            title: "Riset v3".into(),
+            status: "Selesai".into(),
+            ..Default::default()
+        };
+        assert!(milestone_update(
+            &mut projects,
+            &mut queue,
+            "p1",
+            &mid,
+            keep,
+            "2026-06-20"
+        ));
+        assert_eq!(
+            find_ms(&projects, "p1", &mid).completed_at.as_deref(),
+            Some("2026-06-15")
+        );
+
+        // Ubah dari Selesai mengosongkan completedAt.
+        let reopen = Milestone {
+            title: "Riset v3".into(),
+            status: "Berjalan".into(),
+            ..Default::default()
+        };
+        assert!(milestone_update(
+            &mut projects,
+            &mut queue,
+            "p1",
+            &mid,
+            reopen,
+            "2026-06-20"
+        ));
+        assert_eq!(find_ms(&projects, "p1", &mid).completed_at, None);
+
+        queue.take_batch(&projects);
+        assert!(milestone_delete(&mut projects, &mut queue, "p1", &child));
+        assert!(queue.is_dirty());
+        assert!(find_ms(&projects, "p1", &mid).children.is_empty());
+
+        queue.take_batch(&projects);
+        assert!(!milestone_add(
+            &mut projects,
+            &mut queue,
+            "tidak-ada",
+            Milestone {
+                title: "X".into(),
+                ..Default::default()
+            },
+            "2026-06-01"
+        )
+        .is_some());
+        assert!(milestone_add_child(
+            &mut projects,
+            &mut queue,
+            "p1",
+            "tidak-ada",
+            Milestone {
+                title: "X".into(),
+                ..Default::default()
+            },
+            "2026-06-01"
+        )
+        .is_none());
+        assert!(!milestone_update(
+            &mut projects,
+            &mut queue,
+            "p1",
+            "tidak-ada",
+            Milestone::default(),
+            "2026-06-01"
+        ));
+        assert!(!milestone_delete(&mut projects, &mut queue, "p1", "tidak-ada"));
+        assert!(!milestone_delete(&mut projects, &mut queue, "tidak-ada", &mid));
+        assert!(!queue.is_dirty());
+    }
+
+    #[test]
+    fn checklist_add_toggle_update_delete() {
+        let mut projects = vec![project("p1", "Proyek", "P1", "On Track")];
+        let mut queue = SaveQueue::new();
+        let mid = milestone_add(
+            &mut projects,
+            &mut queue,
+            "p1",
+            Milestone {
+                title: "Riset".into(),
+                ..Default::default()
+            },
+            "2026-06-01",
+        )
+        .expect("milestone");
+
+        let mut extra = serde_json::Map::new();
+        extra.insert("customFlag".into(), json!(7));
+        let cid = checklist_add(
+            &mut projects,
+            &mut queue,
+            "p1",
+            &mid,
+            ChecklistItem {
+                title: "Survey".into(),
+                notes: "Catatan".into(),
+                extra,
+                ..Default::default()
+            },
+            "2026-06-01",
+        )
+        .expect("checklist");
+        assert!(cid.starts_with("id-"));
+        assert!(queue.is_dirty());
+        {
+            let item = &find_ms(&projects, "p1", &mid).checklist[0];
+            assert_eq!(item.id, cid);
+            assert_eq!(item.title, "Survey");
+            assert!(!item.is_completed);
+            assert_eq!(item.completed_at, None);
+            assert_eq!(item.extra.get("customFlag"), Some(&json!(7)));
+        }
+
+        assert!(checklist_toggle(&mut projects, &mut queue, "p1", &mid, &cid, "2026-06-10"));
+        {
+            let item = &find_ms(&projects, "p1", &mid).checklist[0];
+            assert!(item.is_completed);
+            assert_eq!(item.completed_at.as_deref(), Some("2026-06-10"));
+        }
+        assert!(checklist_toggle(&mut projects, &mut queue, "p1", &mid, &cid, "2026-06-11"));
+        assert!(!find_ms(&projects, "p1", &mid).checklist[0].is_completed);
+        assert_eq!(find_ms(&projects, "p1", &mid).checklist[0].completed_at, None);
+
+        assert!(checklist_update(
+            &mut projects,
+            &mut queue,
+            "p1",
+            &mid,
+            &cid,
+            ChecklistItem {
+                title: "Survey v2".into(),
+                notes: "Catatan v2".into(),
+                is_completed: true,
+                ..Default::default()
+            },
+            "2026-06-12"
+        ));
+        {
+            let item = &find_ms(&projects, "p1", &mid).checklist[0];
+            assert_eq!(item.title, "Survey v2");
+            assert_eq!(item.notes, "Catatan v2");
+            assert!(item.is_completed);
+            assert_eq!(item.completed_at.as_deref(), Some("2026-06-12"));
+            assert_eq!(item.extra.get("customFlag"), Some(&json!(7)));
+        }
+        assert!(checklist_update(
+            &mut projects,
+            &mut queue,
+            "p1",
+            &mid,
+            &cid,
+            ChecklistItem {
+                title: "Survey v2".into(),
+                notes: "".into(),
+                is_completed: false,
+                ..Default::default()
+            },
+            "2026-06-13"
+        ));
+        let item = &find_ms(&projects, "p1", &mid).checklist[0];
+        assert!(!item.is_completed);
+        assert_eq!(item.completed_at, None);
+
+        let completed_id = checklist_add(
+            &mut projects,
+            &mut queue,
+            "p1",
+            &mid,
+            ChecklistItem {
+                title: "Sudah".into(),
+                is_completed: true,
+                ..Default::default()
+            },
+            "2026-06-14",
+        )
+        .expect("checklist selesai");
+        assert_eq!(
+            find_ms(&projects, "p1", &mid)
+                .checklist
+                .iter()
+                .find(|c| c.id == completed_id)
+                .and_then(|c| c.completed_at.as_deref()),
+            Some("2026-06-14")
+        );
+
+        queue.take_batch(&projects);
+        assert!(checklist_delete(&mut projects, &mut queue, "p1", &mid, &cid));
+        assert!(queue.is_dirty());
+        assert_eq!(find_ms(&projects, "p1", &mid).checklist.len(), 1);
+
+        queue.take_batch(&projects);
+        assert!(!checklist_add(
+            &mut projects,
+            &mut queue,
+            "p1",
+            "tidak-ada",
+            ChecklistItem::default(),
+            "2026-06-01"
+        )
+        .is_some());
+        assert!(!checklist_add(
+            &mut projects,
+            &mut queue,
+            "tidak-ada",
+            &mid,
+            ChecklistItem::default(),
+            "2026-06-01"
+        )
+        .is_some());
+        assert!(!checklist_toggle(
+            &mut projects,
+            &mut queue,
+            "p1",
+            &mid,
+            "tidak-ada",
+            "2026-06-01"
+        ));
+        assert!(!checklist_update(
+            &mut projects,
+            &mut queue,
+            "p1",
+            &mid,
+            "tidak-ada",
+            ChecklistItem::default(),
+            "2026-06-01"
+        ));
+        assert!(!checklist_delete(
+            &mut projects,
+            &mut queue,
+            "p1",
+            &mid,
+            "tidak-ada"
+        ));
+        assert!(!checklist_delete(
+            &mut projects,
+            &mut queue,
+            "tidak-ada",
+            &mid,
+            &completed_id
+        ));
+        assert!(!queue.is_dirty());
     }
 }

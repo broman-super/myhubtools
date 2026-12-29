@@ -1,12 +1,17 @@
 pub mod dashboard;
+pub mod detail;
+pub mod forms;
+pub mod timeline_view;
 
 use dioxus::desktop::use_asset_handler;
 use dioxus::desktop::wry::http::Response;
 use dioxus::prelude::*;
 
 use crate::model::Project;
-use crate::state::SaveQueue;
-use dashboard::{Dashboard, ProjectForm};
+use crate::state::{project_add, project_update_fields, SaveQueue};
+use dashboard::Dashboard;
+use detail::Detail;
+use forms::ProjectForm;
 
 const MAIN_CSS: &str = include_str!("../../assets/main.css");
 const INTER_FONT: &[u8] = include_bytes!("../../assets/fonts/inter-var.woff2");
@@ -54,6 +59,7 @@ pub fn App() -> Element {
     let mut reload = use_signal(|| 0u32);
     let theme = use_signal(|| "light".to_string());
     let mut form_open = use_signal(|| false);
+    let mut editing_project = use_signal(|| None::<Project>);
     let mut selected = use_signal(|| None::<String>);
 
     use_effect(move || {
@@ -76,21 +82,17 @@ pub fn App() -> Element {
     });
 
     let body: Element = if let Some(id) = selected() {
-        let project = projects().into_iter().find(|p| p.id == id);
         rsx! {
-            div { class: "card", style: "padding: 20px;",
-                button {
-                    class: "btn btn-secondary btn-sm",
-                    r#type: "button",
-                    onclick: move |_| selected.set(None),
-                    "Kembali"
-                }
-                if let Some(project) = project {
-                    h1 { class: "dashboard-title", style: "margin-top: 14px;", "{project.name}" }
-                    p { class: "dashboard-subtitle", "Detail proyek akan tersedia pada tahap berikutnya." }
-                } else {
-                    p { class: "dashboard-subtitle", style: "margin-top: 14px;", "Proyek tidak ditemukan." }
-                }
+            Detail {
+                project_id: id,
+                projects,
+                save_queue,
+                on_back: move |_| selected.set(None),
+                on_edit_project: move |p: Project| {
+                    editing_project.set(Some(p));
+                    form_open.set(true);
+                },
+                on_deleted: move |_| selected.set(None),
             }
         }
     } else {
@@ -99,10 +101,50 @@ pub fn App() -> Element {
                 projects: projects(),
                 status: load_status(),
                 on_open_project: move |id: String| selected.set(Some(id)),
-                on_new_project: move |_| form_open.set(true),
+                on_new_project: move |_| {
+                    editing_project.set(None);
+                    form_open.set(true);
+                },
                 on_retry: move |_| reload.set(reload() + 1),
             }
         }
+    };
+
+    let project_form_el: Option<Element> = if form_open() {
+        let editing = editing_project();
+        let form_key = editing
+            .as_ref()
+            .map(|p| p.id.clone())
+            .unwrap_or_else(|| "new".to_string());
+        Some(rsx! {
+            ProjectForm {
+                key: "{form_key}",
+                project: editing,
+                on_close: move |_| {
+                    editing_project.set(None);
+                    form_open.set(false);
+                },
+                on_save: move |fields: Project| {
+                    let editing_id = editing_project().map(|p| p.id);
+                    {
+                        let mut list = projects.write();
+                        let mut queue = save_queue.write();
+                        match editing_id {
+                            Some(id) => {
+                                project_update_fields(&mut list, &mut queue, &id, fields);
+                            }
+                            None => {
+                                project_add(&mut list, &mut queue, fields);
+                            }
+                        }
+                    }
+                    editing_project.set(None);
+                    form_open.set(false);
+                },
+            }
+        })
+    } else {
+        None
     };
 
     rsx! {
@@ -139,25 +181,7 @@ pub fn App() -> Element {
                 }
             }
             main { class: "app-main", {body} }
-            if form_open() {
-                ProjectForm {
-                    project: Option::<Project>::None,
-                    on_close: move |_| form_open.set(false),
-                    on_save: move |project: Project| {
-                        let id = project.id.clone();
-                        {
-                            let mut list = projects.write();
-                            if let Some(existing) = list.iter_mut().find(|p| p.id == id) {
-                                *existing = project;
-                            } else {
-                                list.push(project);
-                            }
-                        }
-                        save_queue.write().mark_dirty(&id);
-                        form_open.set(false);
-                    },
-                }
-            }
+            {project_form_el}
         }
     }
 }

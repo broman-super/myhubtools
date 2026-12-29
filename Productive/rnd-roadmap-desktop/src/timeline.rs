@@ -11,6 +11,8 @@ const MIN_FUTURE_DAYS: i64 = 30;
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TimelineBar {
     pub title: String,
+    pub target_date: String,
+    pub depth: usize,
     pub left_pct: f64,
     pub width_pct: f64,
     /// "Selesai" | "Berjalan" | "Overdue" | status lain (mis. "Belum mulai").
@@ -54,14 +56,14 @@ pub fn timeline_bars(project: &Project, today: &str) -> TimelineData {
     let today_ts = date_ts(today_date);
     let today_str = today_date.format("%Y-%m-%d").to_string();
 
-    let mut dated: Vec<(i64, &str, &crate::model::Milestone)> = Vec::new();
-    for (_, m) in flatten(&project.milestones) {
+    let mut dated: Vec<(i64, &str, usize, &crate::model::Milestone)> = Vec::new();
+    for (depth, m) in flatten(&project.milestones) {
         if let Some(d) = parse_ymd(&m.target_date) {
-            dated.push((date_ts(d), m.target_date.trim(), m));
+            dated.push((date_ts(d), m.target_date.trim(), depth, m));
         }
     }
 
-    let mut dates: Vec<i64> = dated.iter().map(|(ts, _, _)| *ts).collect();
+    let mut dates: Vec<i64> = dated.iter().map(|(ts, _, _, _)| *ts).collect();
     if let Some(start) = parse_ymd(&project.start_date) {
         dates.push(date_ts(start));
     }
@@ -88,7 +90,7 @@ pub fn timeline_bars(project: &Project, today: &str) -> TimelineData {
 
     let bars = dated
         .into_iter()
-        .map(|(end, target_ymd, m)| {
+        .map(|(end, target_ymd, depth, m)| {
             let start = end.min(today_ts);
             let left = pos(lo.max(start)).clamp(0.0, 98.0);
             let width = (pos(lo.max(end)) - left).min(98.0 - left).max(2.0);
@@ -105,6 +107,8 @@ pub fn timeline_bars(project: &Project, today: &str) -> TimelineData {
             };
             TimelineBar {
                 title: m.title.clone(),
+                target_date: target_ymd.to_string(),
+                depth,
                 left_pct: left,
                 width_pct: width,
                 status: status.to_string(),
