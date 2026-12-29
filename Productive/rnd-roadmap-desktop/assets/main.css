@@ -153,6 +153,18 @@ textarea:focus-visible,
   font-weight: 550;
 }
 
+.save-status.saving {
+  color: var(--muted-foreground);
+}
+
+.save-status.saved {
+  color: var(--success);
+}
+
+.save-status.error {
+  color: var(--destructive);
+}
+
 .app-main {
   flex: 1;
   width: 100%;
@@ -1101,6 +1113,23 @@ textarea:focus-visible,
   font-size: 13px;
   color: var(--muted-foreground);
   line-height: 1.5;
+}
+
+.modal-saving-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.modal-saving-row .spinner {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.modal-footer {
+  flex-wrap: wrap;
 }
 
 .tl-rows {

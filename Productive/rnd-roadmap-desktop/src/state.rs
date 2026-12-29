@@ -80,6 +80,209 @@ impl SaveQueue {
     pub fn is_dirty(&self) -> bool {
         !self.dirty.is_empty() || !self.pending_deletes.is_empty()
     }
+
+    /// Bersihkan seluruh antrean (dipakai saat pengguna memilih "Buang Perubahan").
+    pub fn discard_all(&mut self) {
+        self.dirty.clear();
+        self.pending_deletes.clear();
+    }
+
+    /// Apakah ada perubahan yang benar-benar bisa dikirim (id ada di daftar proyek) atau hapus tertunda.
+    pub fn has_sendable(&self, projects: &[Project]) -> bool {
+        !self.pending_deletes.is_empty()
+            || self
+                .dirty
+                .iter()
+                .any(|id| projects.iter().any(|p| p.id == *id))
+    }
+}
+
+pub const SAVE_DEBOUNCE_MS: u64 = 400;
+pub const SAVE_RETRY_DELAY_MS: u64 = 2500;
+pub const SAVED_VISIBLE_MS: u64 = 3000;
+pub const MAX_SAVE_RETRIES: u32 = 3;
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum SaveStatus {
+    #[default]
+    Idle,
+    Saving,
+    Saved,
+    Error(String),
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AutoSaveState {
+    status: SaveStatus,
+    failures: u32,
+}
+
+impl AutoSaveState {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn status(&self) -> &SaveStatus {
+        &self.status
+    }
+
+    pub fn failures(&self) -> u32 {
+        self.failures
+    }
+
+    /// Mulai percobaan simpan (awal atau percobaan ulang otomatis).
+    pub fn begin_save(&mut self) {
+        self.status = SaveStatus::Saving;
+    }
+
+    pub fn mark_saved(&mut self) {
+        self.status = SaveStatus::Saved;
+        self.failures = 0;
+    }
+
+    /// Catat kegagalan; `true` bila masih boleh mencoba ulang otomatis (maks 3×).
+    pub fn record_failure(&mut self, message: String) -> bool {
+        self.status = SaveStatus::Error(message);
+        self.failures = self.failures.saturating_add(1);
+        self.failures <= MAX_SAVE_RETRIES
+    }
+
+    pub fn is_retrying(&self) -> bool {
+        matches!(self.status, SaveStatus::Error(_)) && self.failures <= MAX_SAVE_RETRIES
+    }
+
+    pub fn is_failed(&self) -> bool {
+        matches!(self.status, SaveStatus::Error(_)) && self.failures > MAX_SAVE_RETRIES
+    }
+
+    /// Tekan "Coba lagi": reset jatah retry dan tandai sedang menyimpan.
+    pub fn request_retry(&mut self) {
+        self.failures = 0;
+        self.status = SaveStatus::Saving;
+    }
+
+    /// Tidak ada batch yang bisa dikirim: jangan biarkan status menggantung di Saving.
+    pub fn stop_saving(&mut self) {
+        if matches!(self.status, SaveStatus::Saving) {
+            self.status = SaveStatus::Idle;
+        }
+    }
+
+    /// "Tersimpan" hilang setelah beberapa detik; hanya bersihkan bila masih Saved.
+    pub fn clear_saved(&mut self) {
+        if matches!(self.status, SaveStatus::Saved) {
+            self.status = SaveStatus::Idle;
+        }
+    }
+
+    /// Buang eksplisit: batalkan status error/saving tanpa menyimpan.
+    pub fn discard(&mut self) {
+        self.failures = 0;
+        self.status = SaveStatus::Idle;
+    }
+
+    /// Ada perubahan belum tersimpan (debounce, sedang simpan, atau gagal).
+    pub fn has_unsaved(&self, queue: &SaveQueue) -> bool {
+        queue.is_dirty() || matches!(self.status, SaveStatus::Saving | SaveStatus::Error(_))
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum CloseGuard {
+    #[default]
+    Idle,
+    Confirm,
+    Saving,
+    Failed(String),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CloseDecision {
+    CloseNow,
+    Confirm,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CloseChoice {
+    SaveAndExit,
+    DiscardChanges,
+    Cancel,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CloseOutcome {
+    Stay,
+    StartSave,
+    CloseNow,
+    DiscardAndClose,
+    SaveFailed(String),
+}
+
+impl CloseGuard {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn is_active(&self) -> bool {
+        !matches!(self, CloseGuard::Idle)
+    }
+
+    /// Keputusan saat jendela diminta tutup. Saat ada perubahan belum tersimpan, minta konfirmasi.
+    pub fn request_close(&mut self, has_unsaved: bool) -> CloseDecision {
+        if !has_unsaved {
+            *self = CloseGuard::Idle;
+            return CloseDecision::CloseNow;
+        }
+        if matches!(self, CloseGuard::Idle) {
+            *self = CloseGuard::Confirm;
+        }
+        CloseDecision::Confirm
+    }
+
+    /// Pilihan di dialog konfirmasi.
+    pub fn choose(&mut self, choice: CloseChoice) -> CloseOutcome {
+        match choice {
+            CloseChoice::Cancel => {
+                *self = CloseGuard::Idle;
+                CloseOutcome::Stay
+            }
+            CloseChoice::DiscardChanges => {
+                *self = CloseGuard::Idle;
+                CloseOutcome::DiscardAndClose
+            }
+            CloseChoice::SaveAndExit => {
+                *self = CloseGuard::Saving;
+                CloseOutcome::StartSave
+            }
+        }
+    }
+
+    /// Hasil sync yang dipicu "Simpan & Keluar".
+    pub fn finish_save(&mut self, result: Result<(), String>) -> CloseOutcome {
+        if !matches!(self, CloseGuard::Saving) {
+            return CloseOutcome::Stay;
+        }
+        match result {
+            Ok(()) => {
+                *self = CloseGuard::Idle;
+                CloseOutcome::CloseNow
+            }
+            Err(message) => {
+                *self = CloseGuard::Failed(message.clone());
+                CloseOutcome::SaveFailed(message)
+            }
+        }
+    }
+
+    pub fn stay_after_failure(&mut self) -> CloseOutcome {
+        *self = CloseGuard::Idle;
+        CloseOutcome::Stay
+    }
+
+    pub fn discard_after_failure(&mut self) -> CloseOutcome {
+        *self = CloseGuard::Idle;
+        CloseOutcome::DiscardAndClose
+    }
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -1070,5 +1273,177 @@ mod tests {
             &completed_id
         ));
         assert!(!queue.is_dirty());
+    }
+
+    #[test]
+    fn auto_save_state_status_and_unsaved_tracks_queue() {
+        let projects = vec![project("A", "Proyek A", "PA", "On Track")];
+        let mut queue = SaveQueue::new();
+        let mut state = AutoSaveState::new();
+
+        // Status awal idle, belum ada perubahan.
+        assert_eq!(state.status(), &SaveStatus::Idle);
+        assert!(!state.has_unsaved(&queue));
+
+        // Mark dirty → belum tersimpan walau debounce belum mulai.
+        queue.mark_dirty("A");
+        assert!(state.has_unsaved(&queue));
+
+        // Saat batch diambil dan dikirim, antrean kosong tetapi masih Saving.
+        state.begin_save();
+        assert_eq!(state.status(), &SaveStatus::Saving);
+        let batch = queue.take_batch(&projects).expect("batch A");
+        assert!(!queue.is_dirty());
+        assert!(state.has_unsaved(&queue));
+
+        // Sukses dengan antrean kosong → tersimpan, tidak ada unsaved.
+        state.mark_saved();
+        assert_eq!(state.status(), &SaveStatus::Saved);
+        assert!(!state.has_unsaved(&queue));
+
+        // Edit baru saat "Tersimpan" masih tampil → unsaved lagi.
+        queue.mark_dirty("A");
+        assert!(state.has_unsaved(&queue));
+        state.clear_saved();
+        assert_eq!(state.status(), &SaveStatus::Idle);
+        assert!(state.has_unsaved(&queue));
+        drop(batch);
+    }
+
+    #[test]
+    fn auto_save_retries_max_three_then_error_persists() {
+        let projects = vec![project("A", "Proyek A", "PA", "On Track")];
+        let mut queue = SaveQueue::new();
+        let mut state = AutoSaveState::new();
+        queue.mark_dirty("A");
+
+        // Percobaan awal + 3 retry: tiap kegagalan pertama masih menjadwalkan retry.
+        for attempt in 1..=MAX_SAVE_RETRIES {
+            state.begin_save();
+            let batch = queue.take_batch(&projects).expect("batch");
+            queue.requeue_failed(batch);
+            assert!(state.record_failure(format!("gagal {attempt}")));
+            assert_eq!(state.status(), &SaveStatus::Error(format!("gagal {attempt}")));
+            assert!(state.is_retrying());
+            assert!(!state.is_failed());
+            assert_eq!(state.failures(), attempt);
+            assert!(state.has_unsaved(&queue), "batch gagal tetap belum tersimpan");
+        }
+
+        // Retry ke-3 gagal → error persisten, tidak dijadwalkan retry lagi.
+        state.begin_save();
+        let batch = queue.take_batch(&projects).expect("batch");
+        queue.requeue_failed(batch);
+        assert!(!state.record_failure("gagal terakhir".into()));
+        assert!(matches!(state.status(), SaveStatus::Error(_)));
+        assert!(state.is_failed());
+        assert!(!state.is_retrying());
+        assert!(state.has_unsaved(&queue));
+
+        // Tombol "Coba lagi" mereset jatah retry dan masuk fase menyimpan.
+        state.request_retry();
+        assert_eq!(state.status(), &SaveStatus::Saving);
+        assert_eq!(state.failures(), 0);
+        assert!(!state.is_failed());
+        assert!(!state.is_retrying());
+
+        // Tidak ada batch yang bisa dikirim → status Saving berhenti, bukan menggantung.
+        state.stop_saving();
+        assert_eq!(state.status(), &SaveStatus::Idle);
+    }
+
+    #[test]
+    fn discard_clears_dirty_and_unsaved_state() {
+        let projects = vec![project("A", "Proyek A", "PA", "On Track")];
+        let mut queue = SaveQueue::new();
+        let mut state = AutoSaveState::new();
+
+        queue.mark_dirty("A");
+        state.begin_save();
+        let batch = queue.take_batch(&projects).expect("batch");
+        queue.requeue_failed(batch);
+        state.record_failure("gagal".into());
+        assert!(state.has_unsaved(&queue));
+
+        // Buang eksplisit membersihkan dirty dan status error.
+        queue.discard_all();
+        state.discard();
+        assert!(!queue.is_dirty());
+        assert!(!state.has_unsaved(&queue));
+        assert_eq!(state.status(), &SaveStatus::Idle);
+        assert!(queue.take_batch(&projects).is_none());
+    }
+
+    #[test]
+    fn close_guard_confirms_only_when_dirty_and_handles_choices() {
+        let mut guard = CloseGuard::new();
+        assert_eq!(guard, CloseGuard::Idle);
+        assert!(!guard.is_active());
+
+        // Tidak ada perubahan → boleh langsung tutup tanpa dialog.
+        assert_eq!(guard.request_close(false), CloseDecision::CloseNow);
+        assert_eq!(guard, CloseGuard::Idle);
+
+        // Ada perubahan → minta konfirmasi.
+        assert_eq!(guard.request_close(true), CloseDecision::Confirm);
+        assert_eq!(guard, CloseGuard::Confirm);
+        assert!(guard.is_active());
+
+        // Batal → tetap di aplikasi.
+        assert_eq!(guard.choose(CloseChoice::Cancel), CloseOutcome::Stay);
+        assert_eq!(guard, CloseGuard::Idle);
+
+        // Simpan & Keluar sukses → tutup.
+        assert_eq!(guard.request_close(true), CloseDecision::Confirm);
+        assert_eq!(guard.choose(CloseChoice::SaveAndExit), CloseOutcome::StartSave);
+        assert_eq!(guard, CloseGuard::Saving);
+        assert_eq!(guard.finish_save(Ok(())), CloseOutcome::CloseNow);
+        assert_eq!(guard, CloseGuard::Idle);
+
+        // Simpan & Keluar gagal → tawarkan tetap di aplikasi atau buang eksplisit.
+        assert_eq!(guard.request_close(true), CloseDecision::Confirm);
+        assert_eq!(guard.choose(CloseChoice::SaveAndExit), CloseOutcome::StartSave);
+        assert_eq!(
+            guard.finish_save(Err("jaringan putus".into())),
+            CloseOutcome::SaveFailed("jaringan putus".into())
+        );
+        assert_eq!(guard, CloseGuard::Failed("jaringan putus".into()));
+        assert_eq!(guard.stay_after_failure(), CloseOutcome::Stay);
+        assert_eq!(guard, CloseGuard::Idle);
+
+        // Buang Perubahan eksplisit dari dialog konfirmasi → tutup.
+        assert_eq!(guard.request_close(true), CloseDecision::Confirm);
+        assert_eq!(
+            guard.choose(CloseChoice::DiscardChanges),
+            CloseOutcome::DiscardAndClose
+        );
+        assert_eq!(guard, CloseGuard::Idle);
+
+        // Buang eksplisit dari dialog gagal simpan → tutup.
+        assert_eq!(guard.request_close(true), CloseDecision::Confirm);
+        assert_eq!(guard.choose(CloseChoice::SaveAndExit), CloseOutcome::StartSave);
+        assert_eq!(guard.finish_save(Err("gagal".into())), CloseOutcome::SaveFailed("gagal".into()));
+        assert_eq!(guard.discard_after_failure(), CloseOutcome::DiscardAndClose);
+        assert_eq!(guard, CloseGuard::Idle);
+    }
+
+    #[test]
+    fn has_sendable_ignores_unknown_dirty_ids() {
+        let projects = vec![project("A", "Proyek A", "PA", "On Track")];
+        let mut queue = SaveQueue::new();
+        assert!(!queue.has_sendable(&projects));
+
+        queue.mark_dirty("A");
+        assert!(queue.has_sendable(&projects));
+
+        let batch = queue.take_batch(&projects).expect("batch A");
+        assert_eq!(batch.rows.len(), 1);
+
+        // Id dirty yang tidak ada di daftar proyek tidak boleh memicu loop/retry.
+        queue.mark_dirty("tidak-ada");
+        assert!(queue.is_dirty());
+        assert!(queue.take_batch(&projects).is_none());
+        assert!(queue.is_dirty());
+        assert!(!queue.has_sendable(&projects));
     }
 }
