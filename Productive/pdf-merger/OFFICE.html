@@ -26,6 +26,18 @@
         .coi-badge.bad { border-color: #dc2626; color: #dc2626; }
         #coi-open { display: none; margin-left: 0.6rem; padding: 0.3rem 0.8rem; font-size: 0.8rem; }
         #coi-open.show { display: inline-block; }
+        .coi-warning {
+            margin-bottom: 1rem; padding: 0.8rem 0.9rem; border: 1px solid var(--danger);
+            border-radius: var(--radius); background: var(--surface); color: var(--danger);
+            font-size: 0.88rem; line-height: 1.5;
+        }
+        .lo-progress {
+            margin-top: 0.75rem; padding: 0.75rem 0.9rem; border: 1px solid var(--border);
+            border-radius: var(--radius); background: var(--bg);
+        }
+        .lo-progress-label { font-size: 0.85rem; margin-bottom: 0.5rem; line-height: 1.4; }
+        .lo-progress-track { height: 8px; border-radius: 999px; background: var(--border); overflow: hidden; }
+        .lo-progress-fill { height: 100%; width: 0%; background: var(--primary); transition: width .2s; }
     </style>
 </head>
 <body>
@@ -52,6 +64,11 @@
     <div class="coi-box">
         Konversi pertama mengunduh runtime LibreOffice WASM <strong>&plusmn;240MB</strong> (wasm 147MB + data 99MB) lalu disimpan di cache browser; berikutnya cepat. File tidak pernah meninggalkan perangkat Anda.
         Halaman ini dimuat ulang sekali otomatis saat kunjungan pertama untuk mengaktifkan <em>cross-origin isolation</em> (SharedArrayBuffer).
+        Fitur ini butuh alamat <strong>http(s) atau localhost</strong> — tidak bisa dibuka dari <code>file://</code>.
+    </div>
+    <div id="coi-warning" class="coi-warning hidden" role="alert">
+        <strong>Isolasi lintas-origin belum aktif.</strong> Fitur Office butuh SharedArrayBuffer, yang tidak bisa diaktifkan di dalam iframe hub pada browser ini.
+        Klik <strong>Buka di tab baru</strong> di bawah, lalu konversi file dari tab tersebut.
     </div>
 
     <div id="dropzone">
@@ -83,7 +100,7 @@
 
     <div class="actions">
         <span class="coi-badge" id="coi-badge">Isolasi: -</span>
-        <a href="#" id="coi-open" class="btn-outline btn" target="_blank" rel="noopener">Buka di tab baru</a>
+        <a href="#" id="coi-open" class="btn-primary btn" target="_blank" rel="noopener">Buka di tab baru</a>
         <button class="theme-toggle" onclick="toggleTheme()" title="Toggle Dark Mode">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
             Theme
@@ -92,6 +109,10 @@
     </div>
 
     <div id="status"></div>
+    <div id="lo-progress" class="lo-progress hidden" role="status" aria-live="polite">
+        <div class="lo-progress-label" id="lo-progress-label"></div>
+        <div class="lo-progress-track"><div class="lo-progress-fill" id="lo-progress-fill"></div></div>
+    </div>
 </div>
 
 <script src="assets/js/utils.js"></script>
@@ -102,8 +123,33 @@
     var dropzone = $('dropzone'), fileInput = $('file-input'), fileInfo = $('file-info'),
         fileNameEl = $('file-name'), modeBadge = $('mode-badge'), fmtRow = $('fmt-row'),
         fmtSelect = $('fmt-select'), processBtn = $('process-btn'), clearBtn = $('clear-btn'),
-        coiBadge = $('coi-badge'), coiOpen = $('coi-open');
+        coiBadge = $('coi-badge'), coiOpen = $('coi-open'), coiWarn = $('coi-warning'),
+        loProgBox = $('lo-progress'), loProgLabel = $('lo-progress-label'), loProgFill = $('lo-progress-fill');
     var current = null; // { bytes, base, full, mode: 'office2pdf'|'pdf2office' }
+
+    function setProgress(label, pct) {
+        if (!loProgBox) return;
+        if (label === null) {
+            loProgBox.classList.add('hidden');
+            return;
+        }
+        loProgBox.classList.remove('hidden');
+        loProgLabel.textContent = label;
+        var val = (typeof pct === 'number' && !isNaN(pct)) ? Math.max(0, Math.min(100, pct)) : 0;
+        loProgFill.style.width = val + '%';
+    }
+
+    function progressLabel(msg, pct, phase) {
+        var pctText = (typeof pct === 'number' && !isNaN(pct)) ? pct + '%' : '';
+        var rest = (msg || '').trim();
+        if (phase === 'download-wasm' || phase === 'download-data') {
+            return ('Mengunduh mesin konversi (sekali saja, \u00b1240 MB): ' + pctText + ' ' + rest).trim();
+        }
+        if (phase && phase !== 'converting' && phase !== 'complete') {
+            return ('Menyiapkan mesin konversi... ' + pctText + ' ' + rest).trim();
+        }
+        return ('Mengonversi... ' + (pctText ? pctText + ' \u2014 ' : '') + rest).trim();
+    }
 
     var OFFICE_RE = /\.(doc|docx|xls|xlsx|ppt|pptx|odt|ods|odp|rtf|txt|html|htm|csv|epub)$/i;
 
@@ -115,9 +161,11 @@
         coiBadge.className = 'coi-badge ' + (ok ? 'ok' : 'bad');
         if (ok) {
             coiOpen.classList.remove('show');
+            if (coiWarn) coiWarn.classList.add('hidden');
         } else {
             coiOpen.href = location.href;
             coiOpen.classList.add('show');
+            if (coiWarn) coiWarn.classList.remove('hidden');
             setStatus('Cross-origin isolation belum aktif (butuh SharedArrayBuffer). Kalau reload otomatis coi-serviceworker tidak jalan di iframe, buka halaman ini lewat tombol "Buka di tab baru".', 'info');
         }
         return ok;
@@ -183,15 +231,22 @@
         try {
             processBtn.disabled = true;
             setStatus('Memulai konversi... runtime pertama kali bisa mengunduh &plusmn;240MB.', 'info');
-            var res = await runLoConvert(current.bytes, current.full, fmt, function (msg, pct) {
-                var head = pct !== null && pct !== undefined ? pct + '% \u2014 ' : '';
-                setStatus('Mengonversi... ' + head + (msg || ''), 'info');
+            var runtimeSiap = typeof loConverter !== 'undefined' && loConverter;
+            setProgress(runtimeSiap
+                ? 'Memulai konversi...'
+                : 'Menyiapkan mesin konversi (unduhan pertama \u00b1240 MB, sekali saja)...', null);
+            var res = await runLoConvert(current.bytes, current.full, fmt, function (msg, pct, phase) {
+                var label = progressLabel(msg, pct, phase);
+                setProgress(label, pct);
+                setStatus(label, 'info');
             });
+            setProgress(null);
             var outName = res.filename || (sanitize(current.base) + '.' + fmt);
             downloadBlob(new Blob([res.data], { type: res.mimeType || 'application/octet-stream' }), outName);
             var sec = res.duration ? ' dalam ' + (Math.round(res.duration / 100) / 10) + ' dtk' : '';
             setStatus('Selesai' + sec + ': ' + outName, 'success');
         } catch (e) {
+            setProgress(null);
             if (e && e.code === 'NOT_ISOLATED') {
                 checkCoi();
                 setStatus(e.message, 'error');

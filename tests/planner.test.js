@@ -105,5 +105,74 @@ eq(f.taskAgeDays_(_isoOffset(0)), 0, 'taskAgeDays_ hari ini');
 eq(f.taskAgeDays_(_isoOffset(5)), -5, 'taskAgeDays_ tanggal masa depan negatif');
 eq(f.taskAgeDays_(''), null, 'taskAgeDays_ tanpa tanggal');
 
-console.log((fail ? 'FAIL' : 'OK') + ': ' + pass + ' pass, ' + fail + ' fail — ' + NAMES.length + ' fungsi diekstrak dari taskschedule.html');
-process.exit(fail ? 1 : 0);
+// RH-06: cache hari libur per tahun (tahan offline) + fetch ditunggu pastikanLibur_
+const LIBUR_FNS = ['pad', 'parseDateOnly_', 'ymd_', 'isHariLibur_', 'nextHariKerja_', 'selisihHari_', 'tanggalPlus_', 'fetchHolidays', 'pastikanLibur_', 'geserRepsLibur_'];
+const liburCode = LIBUR_FNS.map(n => extractFn(src, n)).join('\n');
+function liburSandbox(opts) {
+  const store = Object.assign({}, opts.store || {});
+  const localStorageStub = {
+    getItem: k => (k in store ? store[k] : null),
+    setItem: (k, v) => { store[k] = String(v); }
+  };
+  const holidaysCache = {};
+  const fetchedYears = new Set();
+  const holidayPromises = {};
+  const warns = [];
+  const sandboxConsole = { warn: function () { warns.push(Array.prototype.join.call(arguments, ' ')); } };
+  const api = new Function('localStorage', 'fetch', 'renderAll', 'console', 'holidaysCache', 'fetchedYears', 'holidayPromises',
+    liburCode + '\nreturn { fetchHolidays, pastikanLibur_, nextHariKerja_, geserRepsLibur_, isHariLibur_ };'
+  )(localStorageStub, opts.fetch || (() => Promise.reject(new Error('offline'))), () => {}, sandboxConsole, holidaysCache, fetchedYears, holidayPromises);
+  return { api, store, holidaysCache, warns };
+}
+
+(async function () {
+  // 1. Offline + cache tahun itu ada: libur tetap dikenali dan tanggal digeser.
+  const s1 = liburSandbox({
+    store: { ts_holidays_2026: JSON.stringify([{ date: '2026-08-17', name: 'HUT RI' }]) },
+    fetch: () => Promise.reject(new Error('offline'))
+  });
+  await s1.api.fetchHolidays(2026);
+  eq(s1.api.isHariLibur_('2026-08-17'), true, 'cache libur: 17 Agustus dikenali saat offline');
+  eq(s1.api.nextHariKerja_('2026-08-17'), '2026-08-18', 'cache libur offline: geser ke 18 Agustus');
+  const g1 = s1.api.geserRepsLibur_([{ date: '2026-08-17', enddate: '2026-08-17' }], 'date', 'enddate');
+  eq(g1.shifted, 1, 'cache libur offline: geserRepsLibur_ menghitung 1 geseran');
+  eq(g1.reps[0].date, '2026-08-18', 'cache libur offline: tanggal salinan digeser');
+  eq(g1.reps[0].enddate, '2026-08-18', 'cache libur offline: tanggal selesai ikut digeser');
+
+  // 2. Fetch pertama (belum ada cache) harus ditunggu pastikanLibur_ dan disimpan ke localStorage.
+  const s2 = liburSandbox({
+    fetch: (url) => Promise.resolve({
+      json: () => Promise.resolve({
+        success: true,
+        data: /year=2026/.test(url) ? [{ date: '2026-12-25', name: 'Natal' }] : []
+      })
+    })
+  });
+  await s2.api.pastikanLibur_('2026-12-25');
+  eq(s2.api.nextHariKerja_('2026-12-25'), '2026-12-26', 'fetch pertama ditunggu pastikanLibur_');
+  eq(JSON.parse(s2.store.ts_holidays_2026 || '[]').length, 1, 'hasil fetch disimpan ke ts_holidays_<tahun>');
+
+  // 3. Offline tanpa cache: tidak boleh melempar error; fallback statis 2026 tetap jalan.
+  const s3 = liburSandbox({ fetch: () => Promise.reject(new Error('offline')) });
+  let err = null;
+  try { await s3.api.fetchHolidays(2026); } catch (e) { err = e; }
+  eq(err, null, 'fetch gagal tanpa cache tidak melempar error');
+  eq(s3.api.isHariLibur_('2026-01-01'), true, 'fallback statis 2026 tetap terisi');
+  eq(s3.api.nextHariKerja_('2026-01-01'), '2026-01-02', 'fallback statis 2026 tetap menggeser');
+
+  // 4. Dua pemanggil untuk tahun yang sama menunggu fetch yang sama (tidak ada race).
+  let resolveFetch;
+  const s4 = liburSandbox({ fetch: () => new Promise(res => { resolveFetch = res; }) });
+  const p1 = s4.api.fetchHolidays(2026);
+  let secondDone = false;
+  const p2 = Promise.resolve(s4.api.fetchHolidays(2026)).then(() => { secondDone = true; });
+  await Promise.resolve();
+  eq(secondDone, false, 'pemanggil kedua menunggu fetch yang sedang berjalan');
+  resolveFetch({ json: () => Promise.resolve({ success: true, data: [{ date: '2026-12-25', name: 'Natal' }] }) });
+  await p1; await p2;
+  eq(secondDone, true, 'pemanggil kedua selesai setelah fetch selesai');
+  eq(s4.api.nextHariKerja_('2026-12-25'), '2026-12-26', 'hasil fetch bersama dipakai geseran');
+
+  console.log((fail ? 'FAIL' : 'OK') + ': ' + pass + ' pass, ' + fail + ' fail — ' + NAMES.length + ' fungsi diekstrak dari taskschedule.html');
+  process.exit(fail ? 1 : 0);
+})();

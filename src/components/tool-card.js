@@ -82,6 +82,13 @@ var ToolCard = {
       desc: 'Portal pengumpul dan manajemen tautan/link berkas penting kebutuhan operasional.',
       search: 'latch web link kumpulan link penting kegiatan'
     },
+    {
+      group: 'dokumen',
+      hash: '#productive/panduan-pengoperasian',
+      title: 'Panduan Pengoperasian',
+      desc: 'Panduan langkah pengoperasian webtools REYNAHUB, termasuk alur Pendataan Paket.',
+      search: 'panduan pengoperasian cara pakai manual webtools pendataan paket scan'
+    },
     // Perencanaan & Tim
     {
       group: 'tim',
@@ -103,13 +110,6 @@ var ToolCard = {
       title: 'Activity Tracker',
       desc: 'Pencatatan dan pemantauan performa progres kerja harian seluruh anggota tim.',
       search: 'activity tracker pencatatan aktivitas pekerjaan tim'
-    },
-    {
-      group: 'tim',
-      hash: '#productive/self-management',
-      title: 'Self Management',
-      desc: 'Pengelolaan diri harian: tugas & target harian, karya mingguan, jadwal, catatan, dan keuangan (pemasukan, pengeluaran, tabungan).',
-      search: 'self management manajemen diri tugas harian target karya mingguan jadwal catatan keuangan tabungan pengeluaran pemasukan'
     }
   ],
 

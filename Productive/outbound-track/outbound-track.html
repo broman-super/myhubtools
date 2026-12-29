@@ -11,8 +11,11 @@
     :root {
       --bg: #f8fafc;
       --surface: #ffffff;
+      --surface2: #f1f5f9;
       --text: #334155;
+      --muted: #64748b;
       --border: #e2e8f0;
+      --scan-border: #7dd3fc;
       --primary: #ff0000;
       --primary-light: rgba(255,0,0,0.10);
       --radius-xs: 6px;
@@ -21,6 +24,7 @@
       --radius-lg: 18px;
       --radius-full: 9999px;
       --danger: #ef4444;
+      --danger-light: #fee2e2;
     }
 
     body {
@@ -48,7 +52,7 @@
 
     .scan-frame {
       background: var(--bg);
-      border: 2px dashed #7dd3fc;
+      border: 2px dashed var(--scan-border);
       padding: 15px;
       border-radius: var(--radius);
       margin-bottom: 15px;
@@ -91,7 +95,7 @@
       margin-top: 8px;
       font-size: 11.5px;
       line-height: 1.4;
-      color: #64748b;
+      color: var(--muted);
       word-break: break-all;
     }
     .prefix-lbl { font-size: 12px; font-weight: 700; color: var(--text); }
@@ -148,7 +152,7 @@
     }
 
     th {
-      color: #64748b;
+      color: var(--muted);
       font-weight: 600;
       font-size: 13px;
       text-transform: uppercase;
@@ -164,7 +168,7 @@
     }
 
     .clickable-row:hover {
-      background-color: #f1f5f9;
+      background-color: var(--surface2);
     }
 
     #detailArea,
@@ -294,7 +298,7 @@
     }
 
     .del-btn {
-      background-color: #fee2e2;
+      background-color: var(--danger-light);
       color: var(--danger);
       padding: 6px 12px;
       font-size: 12px;
@@ -366,7 +370,7 @@
       width: 25%;
       background: none;
       border: none;
-      color: #64748b;
+      color: var(--muted);
       padding: 5px;
       font-size: 11px;
       font-weight: 600;
@@ -472,7 +476,7 @@
         color: var(--text);
       }
       .nav-item:hover {
-        background: #f1f5f9;
+        background: var(--surface2);
         color: var(--primary);
       }
       .nav-icon {
@@ -535,9 +539,9 @@
     }
 
     .theme-toggle {
-      background: var(--bg, #f8fafc);
-      border: 1px solid var(--border, #e2e8f0);
-      color: var(--text, #0f172a);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
       padding: 8px 14px;
       border-radius: var(--radius-sm);
       font-family: 'Plus Jakarta Sans';
@@ -551,19 +555,22 @@
     }
     .theme-toggle:hover {
       background: var(--primary-light, rgba(255,0,0,0.08));
-      color: var(--primary, #ff0000);
-      border-color: var(--primary, #ff0000);
+      color: var(--primary);
+      border-color: var(--primary);
     }
     .theme-toggle svg { width: 16px; height: 16px; }
 
     [data-theme="dark"] {
         --bg: #0f172a;
         --surface: #1e293b;
+        --surface2: #1e293b;
         --text: #f1f5f9;
+        --muted: #94a3b8;
         --border: #334155;
         --primary: #ff3b3b;
         --primary-light: rgba(255,59,59,0.18);
         --danger: #f87171;
+        --danger-light: color-mix(in srgb, var(--danger) 18%, transparent);
     }
     [data-theme="dark"] body { background: var(--bg); color: var(--text); }
     [data-theme="dark"] .container { background: var(--bg); }
@@ -573,7 +580,6 @@
     [data-theme="dark"] input, [data-theme="dark"] select {
         background: var(--surface); border-color: var(--border); color: var(--text);
     }
-    [data-theme="dark"] .bottom-nav { background: #1e293b; border-color: #334155; }
     [data-theme="dark"] h2, [data-theme="dark"] h3 { color: var(--text); }
   </style>
   <style id="dynamicPrintStyle"></style>
@@ -948,7 +954,7 @@
       const nextBtn = document.getElementById('nextRiwayat');
       const info = document.getElementById('infoRiwayat');
       if (total === 0) {
-        tbody.innerHTML = "<tr><td colspan='3' style='text-align:center; color:#64748b;'>Belum ada riwayat.</td></tr>";
+        tbody.innerHTML = "<tr><td colspan='3' style='text-align:center; color:var(--muted);'>Belum ada riwayat.</td></tr>";
         info.innerText = "";
         if (prevBtn) prevBtn.disabled = true;
         if (nextBtn) nextBtn.disabled = true;
@@ -1006,7 +1012,7 @@
         String(r.id_penginputan || '').toLowerCase().includes(q)
       );
       if (hits.length === 0) {
-        tbody.innerHTML = "<tr><td colspan='3' style='text-align:center; color:#64748b;'>Tidak ditemukan.</td></tr>";
+        tbody.innerHTML = "<tr><td colspan='3' style='text-align:center; color:var(--muted);'>Tidak ditemukan.</td></tr>";
         return;
       }
       let html = "";
@@ -1583,7 +1589,7 @@
         customAlert("Belum ada paket yang discan!");
         return;
       }
-      let htmlBtn = `<h3>Pilih Ekspedisi</h3><button style="background-color: #0f172a;" onclick="cetakDetailA3('Semua')">Cetak Semua</button>`;
+      let htmlBtn = `<h3>Pilih Ekspedisi</h3><button style="background-color: var(--text); color: var(--surface);" onclick="cetakDetailA3('Semua')">Cetak Semua</button>`;
       for (let kurir in dataPengiriman) {
         if (dataPengiriman[kurir].length > 0) {
           htmlBtn += `<button onclick="cetakDetailA3('${kurir}')">${kurir}</button>`;
@@ -1871,7 +1877,7 @@
         }
       });
       if (html === "") {
-        html = "<div style='text-align:center; grid-column: 1 / -1; padding: 20px; color: #64748b;'>Data tidak ditemukan.</div>";
+        html = "<div style='text-align:center; grid-column: 1 / -1; padding: 20px; color: var(--muted);'>Data tidak ditemukan.</div>";
       }
       document.getElementById('containerDetailRiwayat').innerHTML = html;
     }

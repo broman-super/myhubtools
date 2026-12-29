@@ -16,6 +16,7 @@
         :root {
             /* Token kanonik suite — lihat docs/guidebook/design.md */
             --primary: #ff0000;
+            --on-primary: #ffffff;
             --primary-hover: #cc0000;
             --primary-glow: rgba(255,0,0,0.08);
             --primary-light: #ff7b7b;
@@ -221,8 +222,8 @@
             transition: 0.2s;
         }
         .suite-nav a:hover { border-color: var(--primary); color: var(--primary); }
-        .suite-nav a.active { background: var(--primary); border-color: var(--primary); color: #fff; }
-        .suite-nav a.active:hover { background: var(--primary-hover); color: #fff; }
+        .suite-nav a.active { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+        .suite-nav a.active:hover { background: var(--primary-hover); color: var(--on-primary); }
     </style>
 </head>
 <body>

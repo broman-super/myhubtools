@@ -45,10 +45,10 @@ class ReynaHubRouter {
     if (clean.indexOf('#ss-') === 0) return 'Productive/planner/taskschedule.html';
     var map = {
       '#productive/planner': 'Productive/planner/taskschedule.html',
-      '#productive/self-management': 'Productive/self-management/Index.html',
       '#productive/analytic': 'Productive/analytic/Analytic.html',
       '#productive/nwb-analytics': 'Productive/nwb-analytics/index.html',
       '#productive/latch': 'Productive/latch/latch.html',
+      '#productive/panduan-pengoperasian': 'Productive/panduan-pengoperasian/panduan-pengoperasian.html',
       '#productive/rnd-roadmap': 'Productive/Project_develop/dist/index.html',
       '#productive/sppd': 'Productive/ArchiveDoc/index.html',
       '#productive/meta-insight': 'Productive/meta-insight/meta-insight-dashboard.html',

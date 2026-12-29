@@ -14,14 +14,15 @@
   src: url('../../assets/fonts/plus-jakarta-sans-var.woff2') format('woff2');
 }
 
-/* Geomini hanya tersedia 600/700/800 (TTF, belum ada versi woff2).
-   Bobot 900 memakai file 800 supaya browser tidak mensintesis faux-bold. */
+/* Geomini hanya tersedia 600/700/800; WOFF2 hasil kompres TTF (112 KB -> ~31 KB/file).
+   TTF tetap jadi fallback browser lama. Bobot 900 memakai file 800 supaya tidak faux-bold. */
 @font-face {
   font-family: 'Geomini';
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url('../../assets/fonts/geomini-600.ttf') format('truetype');
+  src: url('../../assets/fonts/geomini-600.woff2') format('woff2'),
+       url('../../assets/fonts/geomini-600.ttf') format('truetype');
 }
 
 @font-face {
@@ -29,7 +30,8 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('../../assets/fonts/geomini-700.ttf') format('truetype');
+  src: url('../../assets/fonts/geomini-700.woff2') format('woff2'),
+       url('../../assets/fonts/geomini-700.ttf') format('truetype');
 }
 
 @font-face {
@@ -37,7 +39,8 @@
   font-style: normal;
   font-weight: 800;
   font-display: swap;
-  src: url('../../assets/fonts/geomini-800.ttf') format('truetype');
+  src: url('../../assets/fonts/geomini-800.woff2') format('woff2'),
+       url('../../assets/fonts/geomini-800.ttf') format('truetype');
 }
 
 @font-face {
@@ -45,7 +48,8 @@
   font-style: normal;
   font-weight: 900;
   font-display: swap;
-  src: url('../../assets/fonts/geomini-800.ttf') format('truetype');
+  src: url('../../assets/fonts/geomini-800.woff2') format('woff2'),
+       url('../../assets/fonts/geomini-800.ttf') format('truetype');
 }
 
 /* Global Font Baselines to ensure fonts apply to all elements consistently */

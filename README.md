@@ -29,7 +29,10 @@ index.html          SPA Shell (landing + workspace + sidebar + iframe router)
   │   ├── ArchiveDoc/index.html       SPPD Toolbox (opsional sinkron cloud: gas/sppdtoolbox.gs)
   │   ├── pdf-merger/PDFM_V2.html     PDF Merger + Label Parser
   │   ├── resi-generator/Index.html   Resi Generator
-  │   └── self-management/Index.html  Self Management (tugas, karya, jadwal, catatan, keuangan)
+  │   ├── panduan-pengoperasian/panduan-pengoperasian.html  Panduan Pengoperasian webtools
+  │   ├── meta-insight/meta-insight-dashboard.html  Meta Insight Dashboard
+  │   ├── faktur-penjualan/Index.html Faktur Penjualan (Supabase)
+  │   └── Project_develop/dist/index.html  RND Roadmap Tracker (lab React/Vite)
   ├── dak/form-dak.html              Form Pengajuan DAK
   └── gas/                           GAS backend (code-*.gs)
 ```
@@ -135,6 +138,11 @@ Dashboard analitik penjualan dengan chart interaktif, import Excel, target & exp
 
 ---
 
+#### Meta Insight Dashboard (`Productive/meta-insight/meta-insight-dashboard.html`)
+Analisis konten Meta (Facebook/Instagram) dari CSV export: KPI, temuan otomatis, grafik views/reach, rata-rata per tipe & jam tayang, komposisi interaksi, tabel semua postingan. Data diproses di browser; CSV terakhir disimpan di `localStorage` (`reynahub-meta-insight-csv-v1`) untuk tombol **Muat ulang data terakhir**.
+
+---
+
 #### LATCH Web Link (`Productive/latch/latch.html`)
 **Judul:** LATCH — Link Attach
 
@@ -174,6 +182,16 @@ Pendataan paket masuk/keluar dengan scanning barcode/QR code, live counter, dan 
 
 ---
 
+#### Faktur Penjualan (`Productive/faktur-penjualan/Index.html`)
+Pembuat faktur penjualan format resmi A4: katalog produk + harga dari `faktur_produk` (Supabase), diskon otomatis dari `harga_asli`, PPN 11%, preview cetak, riwayat tersinkron ke `faktur_penjualan` (fallback localStorage saat offline).
+
+---
+
+#### RND Roadmap Tracker (`Productive/Project_develop/dist/index.html`)
+Pelacakan roadmap produk R&D (React + Vite + Tailwind/shadcn, satu file build): prioritas, tag, template, salin checklist, duplikasi, timeline Gantt, notifikasi, log aktivitas, ringkasan mingguan. Backend Supabase + bridge GAS; **lab terpisah** (preset shadcn mist) sesuai `docs/guidebook/design.md` Part VII.
+
+---
+
 #### PDF Merger (`Productive/pdf-merger/PDFM_V2.html`)
 Penyatuan berkas PDF + ekstraksi label resi (Shopee, TikTok, dll) dengan parse produk dan CSV export.
 
@@ -181,13 +199,6 @@ Penyatuan berkas PDF + ekstraksi label resi (Shopee, TikTok, dll) dengan parse p
 
 #### Resi Generator (`Productive/resi-generator/Index.html`)
 Generator nomor dan label resi otomatis, multi-ekspedisi (JNE, POS, J&T, J&T Cargo, Baraka, Ojol), logo otomatis, preview cetak.
-
----
-
-#### Self Management (`Productive/self-management/Index.html`)
-Pengelolaan diri harian: target harian + tugas, karya mingguan per kategori, jadwal, catatan, dan keuangan (pemasukan, pengeluaran, tabungan dengan target).
-
-**Backend:** belum ada — data disimpan di `localStorage` perangkat (belum tersambung database).
 
 ---
 
@@ -212,6 +223,11 @@ Generator formulir untuk program Dana Amanah Karyawan (DAK) dengan perhitungan Q
 
 ---
 
+#### Panduan Pengoperasian (`Productive/panduan-pengoperasian/panduan-pengoperasian.html`)
+Panduan langkah pengoperasian webtools REYNAHUB (termasuk alur Pendataan Paket). Statis, tanpa backend; bisa dibuka lewat hub (`#productive/panduan-pengoperasian`) atau langsung dari tool Pendataan Paket.
+
+---
+
 ## Pengembangan
 
 Repo ini tanpa framework dan tanpa dev toolchain di root — tiap tool adalah HTML statis murni, tinggal dibuka langsung di browser.
@@ -223,6 +239,9 @@ cd Productive/Project_develop
 npm install
 npm run build   # output: dist/index.html (satu file, siap dideploy)
 ```
+
+### Arsip
+File/folder arsip sengaja dipertahankan sebagai referensi dan bukan modul aktif (jangan didaftarkan ke hub): `backup/`, `Productive/ArchiveDoc/Draft_UPD/`, `Productive/ArchiveDoc/bk_v062_printcouncil_pre/`, `Productive/ArchiveDoc/devlog/`, `Productive/ArchiveDoc/_defects/`, `Productive/ArchiveDoc/check11.html`.
 
 ### Deploy
 

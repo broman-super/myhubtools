@@ -451,15 +451,15 @@
     }
 
     .toast-success .toast-title {
-      color: color-mix(in srgb, var(--success) 75%, #000);
+      color: color-mix(in srgb, var(--success) 75%, black);
     }
 
     .toast-error .toast-title {
-      color: color-mix(in srgb, var(--danger) 75%, #000);
+      color: color-mix(in srgb, var(--danger) 75%, black);
     }
 
     .toast-warning .toast-title {
-      color: color-mix(in srgb, var(--warning) 75%, #000);
+      color: color-mix(in srgb, var(--warning) 75%, black);
     }
 
     .toast-info .toast-title {
@@ -1936,7 +1936,7 @@
             </p>
           </div>
           <span
-            style="background: color-mix(in srgb, var(--success) 18%, var(--box-bg)); color: color-mix(in srgb, var(--success) 75%, #000); font-size: 9px; font-weight: 800; padding: 4px 10px; border-radius: var(--radius); letter-spacing: 0.5px; text-transform: uppercase; align-self: flex-start;">
+            style="background: color-mix(in srgb, var(--success) 18%, var(--box-bg)); color: color-mix(in srgb, var(--success) 75%, black); font-size: 9px; font-weight: 800; padding: 4px 10px; border-radius: var(--radius); letter-spacing: 0.5px; text-transform: uppercase; align-self: flex-start;">
             Google Sheets Live Sync
           </span>
         </div>
@@ -1983,7 +1983,7 @@
 
         <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px;">
           <button type="button" onclick="AppFeatures.copyFromYesterday()"
-            style="width:auto; min-height:unset; padding:8px 12px; font-size:10px; font-weight:800; background:color-mix(in srgb, var(--success) 10%, var(--box-bg)); color:color-mix(in srgb, var(--success) 75%, #000); border:1.5px solid color-mix(in srgb, var(--success) 35%, var(--box-bg)); border-radius: var(--radius-sm); cursor:pointer; text-transform:uppercase;">
+            style="width:auto; min-height:unset; padding:8px 12px; font-size:10px; font-weight:800; background:color-mix(in srgb, var(--success) 10%, var(--box-bg)); color:color-mix(in srgb, var(--success) 75%, black); border:1.5px solid color-mix(in srgb, var(--success) 35%, var(--box-bg)); border-radius: var(--radius-sm); cursor:pointer; text-transform:uppercase;">
             Salin dari Kemarin
           </button>
           <select id="inp-template-select"
@@ -2390,9 +2390,9 @@
         <!-- OVERLAP LINTAS USER (indikator beban menumpuk) -->
         <div class="bento-box" style="padding:20px;">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
-            <span style="font-size:10px;font-weight:800;color:color-mix(in srgb, var(--warning) 80%, #000);text-transform:uppercase;letter-spacing:1px;">Overlap Lintas User (Paralel)</span>
+            <span style="font-size:10px;font-weight:800;color:color-mix(in srgb, var(--warning) 80%, black);text-transform:uppercase;letter-spacing:1px;">Overlap Lintas User (Paralel)</span>
             <button type="button" onclick="AppFeatures.exportSpvCsv()"
-              style="width:auto;min-height:unset;padding:6px 12px;font-size:9px;font-weight:800;background:color-mix(in srgb, var(--warning) 12%, var(--box-bg));color:color-mix(in srgb, var(--warning) 80%, #000);border:1.5px solid color-mix(in srgb, var(--warning) 45%, var(--box-bg));border-radius: var(--radius-sm);cursor:pointer;">
+              style="width:auto;min-height:unset;padding:6px 12px;font-size:9px;font-weight:800;background:color-mix(in srgb, var(--warning) 12%, var(--box-bg));color:color-mix(in srgb, var(--warning) 80%, black);border:1.5px solid color-mix(in srgb, var(--warning) 45%, var(--box-bg));border-radius: var(--radius-sm);cursor:pointer;">
               Export CSV Periode
             </button>
           </div>
@@ -3063,7 +3063,7 @@
         .catch(function (err) {
           console.error('Audit Dashboard error:', err);
           if (logEl) {
-            logEl.innerHTML = '<div style="padding:16px;background:color-mix(in srgb, var(--danger) 10%, var(--box-bg));border:1px solid color-mix(in srgb, var(--danger) 30%, var(--box-bg));border-radius: var(--radius-sm);font-size:11px;font-weight:700;color:color-mix(in srgb, var(--danger) 75%, #000);">Gagal memuat: ' + (err.message || 'cek koneksi / deploy GAS') + '</div>';
+            logEl.innerHTML = '<div style="padding:16px;background:color-mix(in srgb, var(--danger) 10%, var(--box-bg));border:1px solid color-mix(in srgb, var(--danger) 30%, var(--box-bg));border-radius: var(--radius-sm);font-size:11px;font-weight:700;color:color-mix(in srgb, var(--danger) 75%, black);">Gagal memuat: ' + (err.message || 'cek koneksi / deploy GAS') + '</div>';
           }
           ['audit-divisi-status', 'audit-overlap-status', 'audit-misalign-status'].forEach(function (id) {
             var el = document.getElementById(id); if (el) { el.innerText = 'Gagal memuat data.'; el.style.color = 'var(--danger)'; }
@@ -3177,8 +3177,8 @@
           '<p style="margin:0 0 16px;color:var(--text-secondary);line-height:1.8;">Tim merekam <strong>' + data.length + ' aktivitas</strong> pada ' + dateRangeStr + ', melibatkan <strong>' + uniqueStaff + ' staf</strong> dengan total <strong>' + totalJam + ' jam kerja</strong>. Divisi dengan beban tertinggi: <em style="color:var(--cta-color);">' + topDivisi + '</em> (' + (divisiCounts[topDivisi] || 0) + ' tugas).' + (data.length === 0 ? ' Tidak ada data aktivitas — pastikan tim melakukan input rutin harian.' : '') + '</p>' +
           '<h3 style="font-size:13px;font-weight:900;color:var(--text-primary);text-transform:uppercase;letter-spacing:0.8px;margin:0 0 12px;">2. Temuan Kritis</h3>' +
           '<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">' +
-          '<div style="padding:10px 14px;border-radius: var(--radius-sm);border-left:3px solid ' + (overlapCount > 0 ? 'var(--danger)' : 'var(--success)') + ';background:' + (overlapCount > 0 ? 'color-mix(in srgb, var(--danger) 10%, var(--box-bg))' : 'color-mix(in srgb, var(--success) 10%, var(--box-bg))') + ';"><span style="font-size:11px;font-weight:800;color:' + (overlapCount > 0 ? 'color-mix(in srgb, var(--danger) 75%, #000)' : 'color-mix(in srgb, var(--success) 75%, #000)') + ';text-transform:uppercase;">' + (overlapCount > 0 ? ICONS.noEntry + ' ' + overlapCount + ' Konflik Jadwal Terdeteksi' : ICONS.check + ' Tidak Ada Konflik Jadwal') + '</span></div>' +
-          '<div style="padding:10px 14px;border-radius: var(--radius-sm);border-left:3px solid ' + (bebanWarning ? 'var(--warning)' : 'var(--success)') + ';background:' + (bebanWarning ? 'color-mix(in srgb, var(--warning) 12%, var(--box-bg))' : 'color-mix(in srgb, var(--success) 10%, var(--box-bg))') + ';"><span style="font-size:11px;font-weight:800;color:' + (bebanWarning ? 'color-mix(in srgb, var(--warning) 75%, #000)' : 'color-mix(in srgb, var(--success) 75%, #000)') + ';text-transform:uppercase;">' + (bebanWarning ? ICONS.alertTriangle + ' Divisi "' + bebanWarning + '" Melebihi 8 Jam' : ICONS.check + ' Semua Divisi dalam Batas Wajar') + '</span></div>' +
+          '<div style="padding:10px 14px;border-radius: var(--radius-sm);border-left:3px solid ' + (overlapCount > 0 ? 'var(--danger)' : 'var(--success)') + ';background:' + (overlapCount > 0 ? 'color-mix(in srgb, var(--danger) 10%, var(--box-bg))' : 'color-mix(in srgb, var(--success) 10%, var(--box-bg))') + ';"><span style="font-size:11px;font-weight:800;color:' + (overlapCount > 0 ? 'color-mix(in srgb, var(--danger) 75%, black)' : 'color-mix(in srgb, var(--success) 75%, black)') + ';text-transform:uppercase;">' + (overlapCount > 0 ? ICONS.noEntry + ' ' + overlapCount + ' Konflik Jadwal Terdeteksi' : ICONS.check + ' Tidak Ada Konflik Jadwal') + '</span></div>' +
+          '<div style="padding:10px 14px;border-radius: var(--radius-sm);border-left:3px solid ' + (bebanWarning ? 'var(--warning)' : 'var(--success)') + ';background:' + (bebanWarning ? 'color-mix(in srgb, var(--warning) 12%, var(--box-bg))' : 'color-mix(in srgb, var(--success) 10%, var(--box-bg))') + ';"><span style="font-size:11px;font-weight:800;color:' + (bebanWarning ? 'color-mix(in srgb, var(--warning) 75%, black)' : 'color-mix(in srgb, var(--success) 75%, black)') + ';text-transform:uppercase;">' + (bebanWarning ? ICONS.alertTriangle + ' Divisi "' + bebanWarning + '" Melebihi 8 Jam' : ICONS.check + ' Semua Divisi dalam Batas Wajar') + '</span></div>' +
           '</div>' +
           '<h3 style="font-size:13px;font-weight:900;color:var(--text-primary);text-transform:uppercase;letter-spacing:0.8px;margin:0 0 12px;">3. Rekomendasi Strategis</h3>' +
           '<ol style="margin:0 0 16px;padding-left:20px;display:flex;flex-direction:column;gap:8px;">' +
@@ -3528,13 +3528,13 @@
           data.forEach(function (row) {
             // Warna tag beban
             let bgBeban = 'color-mix(in srgb, var(--success) 18%, var(--box-bg))'; // Ringan (Hijau)
-            let colorBeban = 'color-mix(in srgb, var(--success) 75%, #000)';
+            let colorBeban = 'color-mix(in srgb, var(--success) 75%, black)';
             if (row.beban === 'Tinggi' || row.beban === 'Tinggi / Kompleks') {
               bgBeban = 'var(--danger-light)'; // Tinggi (Merah)
-              colorBeban = 'color-mix(in srgb, var(--danger) 75%, #000)';
+              colorBeban = 'color-mix(in srgb, var(--danger) 75%, black)';
             } else if (row.beban === 'Sedang' || row.beban === 'Sedang / Fokus') {
               bgBeban = 'color-mix(in srgb, var(--warning) 20%, var(--box-bg))'; // Sedang (Kuning)
-              colorBeban = 'color-mix(in srgb, var(--warning) 75%, #000)';
+              colorBeban = 'color-mix(in srgb, var(--warning) 75%, black)';
             }
 
             // Encode row data as a URI component safely for click handler

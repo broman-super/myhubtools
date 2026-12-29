@@ -16,6 +16,10 @@ Panduan repo untuk AI coding agent (opencode, Claude, Cursor, dll.).
 - Skill `web-gas-dev` dan `bro-ui` wajib dipakai bila relevan.
 - Backend GAS di `gas/*.gs`; tulis data selalu `POST text/plain;charset=utf-8`.
 - Tool yang menulis data wajib mengirim kunci tim: header `x-write-token` (Supabase) atau field `token` (GAS). Setup & uji: [`docs/SECURITY.md`](docs/SECURITY.md).
+- Semua teks UI: **bahasa Indonesia, tanpa emoji**.
+- Tanggal/waktu dinilai dalam zona **Asia/Jakarta (WIB)** — data disimpan WIB; mesin UTC bisa menampilkan satu hari lebih awal.
+- Jangan `npm install` / `npm run build` kecuali untuk `Productive/Project_develop` (satu-satunya modul ber-build step; hasil ke `dist/index.html`).
+- Sebelum mengerjakan item dari dokumen audit lama (`docs/UI_AUDIT_LAYOUT.md`, `SARAN_IMPROVE_ANALYTIC*.md`, catatan perbaikan), **cek kode dulu** — jangan ulangi yang sudah selesai.
 - Commit/push **hanya jika diminta**.
 
 ## Cara berperilaku
@@ -69,6 +73,7 @@ Tool seperti `Productive/planner/taskschedule.html` menaruh seluruh logika di da
 - Jalankan test yang ada: `node --test "tests/*.test.js"` (bentuk `node --test tests/`
   gagal di Node 24 — jangan dipakai).
 - Sebut perintah yang kamu jalankan dan hasilnya di laporan akhir.
+- Bila membuka browser (standalone & lewat hub), cek Console + Network: 0 error.
 - Kalau tidak membuka browser, katakan verifikasinya statis. Jangan klaim "sudah tampil".
 
 ## Yang dilarang

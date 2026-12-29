@@ -33,7 +33,12 @@ Alat proses PDF resi A6: gabung urut, ekstrak teks/halaman, deteksi duplikat, da
 `utils.js` → `merger.js` → `extractor.js` → `parser.js` → `app.js`.
 - `app.js` (orchestrator) pakai API dari keempat file di atas. Pindah urutan = `ReferenceError` saat startup.
 
-### 2.3 Hub & Shell
+### 2.3b Halaman Office ↔ PDF (`OFFICE.html`)
+- Fitur konversi LibreOffice WASM butuh **http(s) / localhost** (tidak jalan di `file://`) dan **cross-origin isolation** (`SharedArrayBuffer`) lewat `coi-serviceworker.js` di root folder ini — jangan pindahkan script itu ke subfolder.
+- Konversi pertama mengunduh runtime ±240 MB (di-cache browser); halaman menampilkan progress bar (`#lo-progress`) berisi tahap unduh/siapkan/konversi.
+- Di iframe hub, kalau isolasi gagal aktif, muncul banner `#coi-warning` + tombol **Buka di tab baru** (fallback top-level). Detail risiko: `KNOWN_ISSUES.md` §1–§2, §5.
+
+### 2.4 Hub & Shell
 - Router: `#utilities/pdf-merger` → `Productive/pdf-merger/PDFM_V2.html`.
 - Memuat CSS bersama hub `../../src/styles/tools.css` + `:root` tema lokal (`--primary: #ff0000` → **tema merah**, ciri khas Label Merger).
 
@@ -73,3 +78,6 @@ Merge   → merger.js (pdf-lib) → blob → download
 Per kurir → parser kelompokkan parsedData → merge terpisah
 CSV     → gabung parsedData → download CSV
 ```
+
+### 3.5 Token
+Tidak ada hex di luar blok token; teks di atas tombol aktif memakai `--on-primary`. Suite memakai token bersama di `assets/css/suite.css`.

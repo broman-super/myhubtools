@@ -18,6 +18,7 @@
   --text-main: #0f172a;
   --muted: #64748b;
   --accent: #ff0000;
+  --on-accent: #ffffff;
   --border: rgba(15, 23, 42, 0.06);
   --primary-soft: rgba(255, 0, 0, 0.10);
   --danger: #ef4444;
@@ -349,7 +350,7 @@ html, body { overflow-x: clip; }
   cursor: pointer;
   font-weight: 600;
 }
-.btn-primary { background: var(--accent); color: #fff; }
+.btn-primary { background: var(--accent); color: var(--on-accent); }
 .btn-primary:hover { filter: brightness(0.92); }
 .btn-primary:disabled { opacity: .45; cursor: not-allowed; }
 .btn-ghost { background: none; border-color: var(--border); color: var(--text); }
@@ -363,7 +364,7 @@ html, body { overflow-x: clip; }
   border: 0;
   width: 794px;
   max-width: 100%;
-  background: #fff;
+  background: var(--bg-card);
   transform-origin: top center;
 }
 
@@ -379,7 +380,7 @@ html, body { overflow-x: clip; }
   z-index: 1000;
   opacity: 0;
   transition: opacity .25s;
-  color: #fff;
+  color: var(--on-accent);
 }
 .toast.show { opacity: 1; }
 .toast.success { background: var(--success); }
@@ -415,6 +416,12 @@ html, body { overflow-x: clip; }
 }
 .db-badge.on { color: var(--success); border-color: var(--success); }
 .db-badge.off { color: var(--danger); border-color: rgba(239,68,68,.4); }
+.db-warn {
+  display: none; margin-bottom: 10px; padding: 8px 12px; border: 1px solid var(--danger);
+  border-radius: var(--radius-sm); background: var(--bg-primary); color: var(--danger);
+  font-size: 12px; line-height: 1.5;
+}
+.db-warn.show { display: block; }
 
 .bulk-hint { font-size: 12px; color: var(--muted); margin: 0 0 10px; line-height: 1.5; }
 .bulk-hint code { background: var(--surface2); border-radius: var(--radius-xs); padding: 1px 5px; font-size: 12px; }
@@ -585,6 +592,7 @@ html, body { overflow-x: clip; }
         <span id="dbSts" class="db-badge" title="Status penyimpanan data">Menyiapkan&hellip;</span>
       </div>
       <button class="btn-ghost" onclick="kelolaHarga()" style="width:100%;margin-bottom:10px">Kelola Harga Produk</button>
+      <div id="dbHargaWarn" class="db-warn" role="status"></div>
       <div id="histList"><div class="hist-empty">Belum ada faktur tersimpan. Faktur yang berhasil disimpan muncul di sini.</div></div>
     </div>
   </div>
@@ -909,7 +917,7 @@ function roundRp(x) { return Math.round(x); }
 
 // items: [{produk, sku, qty, harga, diskon}]
 function hitungFaktur(items, ongkir) {
-  var ok = Number(ongkir) || 0;
+  var ok = Math.max(0, Number(ongkir) || 0);
   var rows = (items || []).map(function(it) {
     var qty = Math.max(0, Math.floor(Number(it.qty) || 0));
     var harga = Math.max(0, Number(it.harga) || 0);
@@ -1005,7 +1013,7 @@ function buildInvoiceHTML(d) {
       '<td class="r">' + formatRp(r.jumlah) + '</td>' +
       '</tr>';
   }).join('');
-  var kosong = '<tr><td colspan="8" style="text-align:center;color:#64748b">Belum ada item</td></tr>';
+  var kosong = '<tr><td colspan="8" style="text-align:center;color:var(--muted)">Belum ada item</td></tr>';
 
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Faktur ' + esc(d.fakNo) + '</title>' +
     '<style>' +
@@ -1018,7 +1026,7 @@ function buildInvoiceHTML(d) {
     '.blok { width: 50%; } .blok h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #64748b; margin: 0 0 4px; }' +
     '.blok p { margin: 0 0 6px; }' +
     'table { width: 100%; border-collapse: collapse; }' +
-    'th { background: #0f172a; color: #fff; padding: 6px 8px; font-size: 11px; text-align: left; }' +
+    'th { background: #0f172a; color: var(--on-accent); padding: 6px 8px; font-size: 11px; text-align: left; }' +
     'td { padding: 6px 8px; border-bottom: 1px solid #e2e8f0; }' +
     'th.c, td.c { text-align: center; } th.r, td.r { text-align: right; }' +
     '.ringkas { width: 300px; margin-left: auto; margin-top: 16px; }' +
@@ -1701,9 +1709,16 @@ function dbSave(entri) {
     .catch(function() { dbBadge('local'); });
 }
 
+function dbHargaPeringatan(pesan) {
+  var el = document.getElementById('dbHargaWarn');
+  if (!el) return;
+  el.textContent = pesan || '';
+  el.classList.toggle('show', !!pesan);
+}
+
 // Muat harga katalog dari tabel `faktur_produk` dan jadikan harga default (menimpa localStorage).
 // Kolom harga = harga jual, harga_asli = harga sebelum diskon (penanda coret di chip).
-// ponytail: pakai select=* agar tak 400 ketika kolom harga_asli belum ada di tabel (seed-harga.sql belum di-Run).
+// select=* agar tidak 400 saat kolom harga_asli belum ada; kondisi itu dilaporkan lewat banner.
 function dbLoadHarga() {
   dbFetch('faktur_produk?select=*&harga=gt.0')
     .then(function(rows) {
@@ -1712,6 +1727,10 @@ function dbLoadHarga() {
         priceDb[r.sku] = Number(r.harga);
         if (r.harga_asli != null && Number(r.harga_asli) > 0) priceAsliDb[r.sku] = Number(r.harga_asli);
       });
+      var tanpaAsli = rows.filter(function(r) { return !(Number(r.harga_asli) > 0); }).length;
+      dbHargaPeringatan(tanpaAsli
+        ? 'Kolom harga_asli belum lengkap (' + tanpaAsli + ' SKU) — diskon otomatis tidak terisi untuk SKU itu. Jalankan seed-harga.sql di Supabase.'
+        : '');
       try { localStorage.setItem('invoicePrices', JSON.stringify(priceDb)); } catch (e) {}
       try { localStorage.setItem('invoicePricesAsli', JSON.stringify(priceAsliDb)); } catch (e) {}
       renderPriceRows('');
@@ -1720,7 +1739,10 @@ function dbLoadHarga() {
         if (produk) tr.dispatchEvent(new Event('input', { bubbles: true }));
       });
     })
-    .catch(function() {});
+    .catch(function(err) {
+      console.error('Muat harga faktur_produk gagal:', err);
+      dbHargaPeringatan('Tabel faktur_produk atau kolom harga_asli belum siap — diskon otomatis tidak terisi. Jalankan seed-produk.sql lalu seed-harga.sql di Supabase.');
+    });
 }
 
 // Muat katalog (nama+sku) dari Supabase untuk dropdown produk agar selalu konsisten dengan harga DB.

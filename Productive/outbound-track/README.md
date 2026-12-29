@@ -112,3 +112,6 @@ Buka riwayat → apiCall("getRiwayatGrouped") → GET Supabase REST (anon) → g
 Klik detail  → apiCall("getDetailById", id) → GET Supabase REST filter id_penginputan
 Print resi  → susun HTML #printArea → window.print()
 ```
+
+## Hex di luar token yang dikecualikan
+Hanya `#ccc` pada garis pemisah template cetak. UI memakai token, termasuk `--muted`, `--surface2`, `--danger-light`, `--scan-border`, dan `--on-accent`.

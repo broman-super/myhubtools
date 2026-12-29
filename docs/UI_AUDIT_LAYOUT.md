@@ -223,6 +223,27 @@ Rata-rata skor naik dari **≈ 40 (audit awal, sebelum perbaikan)** menjadi **�
 | `faktur-penjualan/Index.html:666` | `products.json` dicoba di folder faktur (tidak ada) → 404 tetap di konsol | Urutan sumber dibalik: `../resi-generator/products.json` dulu, salinan lokal cadangan | 1 fetch, status 200, `productDatabase` 390 produk, 0 resource gagal |
 | `analytic/Analytic.html` | Label grafik tertahan `#666` di tema gelap dan warna seri tidak ikut tema | `refreshChartTheme()`: baca ulang `--muted`, remap palet seri bertipe array, segarkan `grid.color` dari `--border`, lalu `update('none')`; dipanggil dari `toggleTheme()` dan `SET_THEME` hub | grafik uji: palet `#ff3b3b,#fbbf24,#34d399` → `#ff0000,#f59e0b,#10b981`, canvas repaint `true`, `Chart.defaults.color` ikut berubah, konsol bersih |
 
+### 8.6 Re-audit 2026-12-28 (RH-09)
+Diukur ulang dengan skrip penghitung hex di luar blok token (`:root` dan `[data-theme]` token-only):
+- **Analytic**: `#e2e8f0` grid chart → `cssVar_('--border')`; 8 grup rule `.daterangepicker` dilepas dari `[data-theme="dark"]` (token otomatis ikut tema); `#000/#0000` mask/spinner → `black/transparent`. Sisa hex UI: **0**.
+- **Outbound**: token `--muted`, `--surface2`, `--danger-light`, `--scan-border`, `--on-accent`; inline style `#64748b`/`#0f172a` → token; fallback hex di `var()` dihapus; rule dark literal `.bottom-nav` dihapus. Sisa: `#ccc` di template cetak.
+- **Resi**: `#000` di `color-mix` → `black`; `.preview-frame` → `var(--surface)`; token `--on-accent`. Sisa: template cetak + placeholder `srcdoc` (dikecualikan).
+- **Planner**: token `--on-accent`; 13 `color: #fff` + `!important` → token; fallback hex di `var()` dihapus. Sisa: palet data (`COLORS`/`TT_COLOR`/`VAR_COLOR_MAP`), template cetak, meta theme-color, `.banner-off` dark (dikecualikan & dicatat di README).
+- **Faktur**: token `--on-accent`; `#fff` teks/bg preview → token; empty-state `#64748b` → `var(--muted)`. Sisa: template cetak + placeholder `srcdoc`.
+- **Retur**: token `--on-accent`, 8 `color:#fff` → token. Sisa di hitungan hanyalah entitas HTML (`&#215;` dll.).
+- **Tracking**: `#000` di `color-mix` → `black`; sisa gradient logo header (dikecualikan).
+- **PDF Merger**: token `--on-primary`; sisa **0**.
+- **DAK**: `#000` di `color-mix` dan print → `black`; sisa token print override (allowed) dan nama token.
+- **Panduan**: sisa `#fff/#000` di `@media print` (dikecualikan).
+
+### 8.7 Lanjutan 2026-12-29 (RH-10 s.d. RH-14)
+- **RH-10 (kerangka)**: Meta Insight Dashboard kini punya `.topbar` (brand + Kembali ke Hub + tombol tema), bridge tema dual-mode (`request-theme`/`SET_THEME`/`THEME_CHANGED`, listener sebelum request), `.is-embedded .topbar` tersembunyi, dan memuat `tools.css` + Plus Jakarta Sans. Tool lain mengikuti status §4; PDF suite memakai `.suite-nav`, Form DAK sengaja tanpa topbar (formulir cetak), RND tetap lab (`design.md` Part VII).
+- **RH-11 (keputusan)**: Activity Tracker (Tailwind CDN terpetakan ke token) dan RND Roadmap dipertahankan sebagai pengecualian terdokumentasi di `design.md` Part VII + README tool.
+- **RH-12 (font)**: Geomini 600/700/800 dikonversi TTF→WOFF2 (337 KB → 95 KB; TTF tetap fallback di `@font-face`), preload hub diarahkan ke WOFF2.
+- **RH-13 (tes)**: tambah `tests/feature-pure.test.js` (32 asersi: perhitungan faktur/PPN/diskon, ongkir negatif di-clamp, sanitize telp, format tanggal & regex retur, pecah waktu/escape outbound, validasi resi). Suite menjadi 7 file / 41 tes, semua lulus.
+- **RH-14 (docs)**: README root disinkronkan dengan 15 kartu registry (Meta Insight, Faktur, RND Roadmap ditambah; duplikat NWB dihapus; arsip didokumentasikan tanpa menghapus file).
+- **RH-07 (RND verifikasi visual)**: Timeline diverifikasi 2026-12-29 via Chrome headless + CDP dengan respons Supabase dimock (3 milestone bertanggal; 3 bar, label, garis "Hari ini", 0 console error; screenshot `Productive/Project_develop/docs/verify-timeline-2026-12-29.png`). Data produksi tidak diubah. Fitur Fase 1–11 lain sudah tercatat PASS di `PROGRESS.md` (probe-regresi); sisa uji manual user untuk notifikasi/salin checklist/template/duplikasi.
+
 ## 9. Pengujian manual yang butuh GAS
 
 Bagian ini untuk hal yang **tidak bisa** diverifikasi dari lokal karena jalur Google Apps Script terblokir. Data agregat dashboard memakai Supabase (`DATA_SOURCE = 'supabase'`, `Analytic.html:2543`), jadi KPI/tabel tetap bisa diuji tanpa GAS — hanya AI, upload, dan mode rollback yang butuh GAS.

@@ -80,3 +80,7 @@ Satu baris base64 ratusan KB. Editing harus berhati-hati (mis. prettier akan mem
 Pilih/logo/produk → isi form → localStorage 'resiFormState' (persist)
 Preview: window.open(popup URL) → load HTML hasil → stampPages → w.print()
 ```
+
+## Hex di luar token yang dikecualikan
+- Template cetak resi (hitam-putih kertas) dan placeholder `srcdoc` iframe preview.
+- UI memakai token (`--on-accent`, `--surface`, dst.); `color-mix` memakai kata kunci `black` (bukan hex). Jangan tambah hex baru di luar template cetak.

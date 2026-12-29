@@ -37,6 +37,7 @@ Semua panggilan backend lewat wrapper **`gasFetch`** (di `app-core.js`) atau **`
 ### 2.3 Hub & Shell
 - Router: `#utilities/activity` → `Productive/activity-tracker/tracking.html`.
 - Memuat **CSS bersama hub** (`../../src/styles/tools.css`) + **Tailwind CDN** (`cdn.tailwindcss.com`). Dua sumber CSS ini bisa bertabrakan — kalau ada style tak berubah, cek utility Tailwind dulu.
+- **Keputusan (29 Des 2026):** Tailwind CDN dipertahankan; paletnya sudah dipetakan ke token suite lewat `tailwind.config` (lihat `docs/guidebook/design.md` Part VII). Migrasi ke CSS lokal ditunda.
 
 ### 2.4 Storage
 - `localStorage 'gemini_api_key'` — API key Gemini (diinput user / tombol simpan).
@@ -82,3 +83,6 @@ Dashboard: gasFetch('getDashboardBundle', {startDate, endDate})
 Aktivitas: submitActivity / editActivity / deleteActivity (username = sessionUser.name)
 AI Audit: (bila ada key) fetch Gemini generateContent → render rekomendasi
 ```
+
+## Hex di luar token yang dikecualikan
+Gradient logo header memakai `#0f172a`/`#1e293b`; `color-mix` memakai kata kunci `black` (bukan hex). UI lainnya memakai token.

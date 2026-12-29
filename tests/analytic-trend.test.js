@@ -88,5 +88,29 @@ const withPhantom = f.bucketTrend([
 eq(withPhantom.length, 10, 'jumlah bucket = jumlah bulan dalam rentang');
 eq(withPhantom.map(b => b.salesLalu).reduce((a, b) => a + b, 0), 50, 'pembanding di luar rentang dibuang');
 
+// 7. RH-01: Top Pelanggan reseller memakai klasifikasi ketat yang sama dengan jalur utama.
+const TOP_FNS = ['toDateOnly', 'isDateInRange', 'isResellerKategori', 'klasifikasiTransaksi', 'buildTopPelangganForKat'];
+const topCode = TOP_FNS.map(n => extractFn(src, n)).join('\n');
+function topApi(rows) {
+  return new Function('rawDataTransaksi', topCode + '\nreturn { buildTopPelangganForKat, klasifikasiTransaksi };')(rows);
+}
+const tgl = new Date(2026, 9, 10);
+const awal = new Date(2026, 9, 1), akhir = new Date(2026, 9, 31);
+const barisReseller = [
+  { katUp: 'RESELLER', parsedDate: tgl, tipeLow: 'transfer', statusLow: 'lunas', namaPelanggan: 'Budi', parsedNilai: 1000 },
+  { katUp: 'RESELLER', parsedDate: tgl, tipeLow: '', statusLow: 'lunas', namaPelanggan: 'Budi', parsedNilai: 2000 },
+  { katUp: 'RESELLER', parsedDate: tgl, tipeLow: 'invoice', statusLow: 'lunas', namaPelanggan: 'Budi', parsedNilai: 3000 },
+  { katUp: 'RESELLER', parsedDate: tgl, tipeLow: 'faktur penjualan', statusLow: 'lunas', namaPelanggan: 'Sari', parsedNilai: 5000 },
+  { katUp: 'RESELLER', parsedDate: tgl, tipeLow: 'faktur penjualan', statusLow: 'batal', namaPelanggan: 'Sari', parsedNilai: 7000 },
+  { katUp: 'RESELLER', parsedDate: tgl, tipeLow: 'retur faktur', statusLow: 'lunas', namaPelanggan: 'Sari', parsedNilai: 9000 }
+];
+const top = topApi(barisReseller).buildTopPelangganForKat('RESELLER', awal, akhir, 10);
+eq(top, [['Sari', 5000], ['Budi', 3000]], 'Top Pelanggan ketat: transfer/kosong/batal/retur tidak dihitung, Invoice ikut');
+const klas = topApi([]).klasifikasiTransaksi;
+eq(klas('', 'lunas').isPenjualan, false, 'tipe kosong bukan penjualan');
+eq(klas('transfer', 'lunas').isPenjualan, false, 'tipe transfer bukan penjualan');
+eq(klas('invoice', 'lunas'), { isRetur: false, isBatal: false, isPenjualan: true }, 'tipe invoice = penjualan');
+eq(/if\s*\(!isRetur && !isBatal\)\s*isPenjualan\s*=\s*true;/.test(src), false, 'override permisif dihapus');
+
 console.log((fail === 0 ? 'PASS' : 'FAIL') + ' analytic-trend: ' + pass + ' pass, ' + fail + ' fail');
 if (fail) process.exit(1);

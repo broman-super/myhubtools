@@ -77,7 +77,7 @@ Bug di `gas/code-taskschedule.gs` ini pernah terjadi dan sudah fixed:
 - `Productive/planner/` sekarang hanya berisi `taskschedule.html`.
 
 ### 3.6 Tunda overdue, aksi massal, rangkaian campaign (2026-11)
-- **Geser hari libur** memakai `holidaysCache` (`nextHariKerja_`, `geserRepsLibur_`). Data hanya tersedia untuk tahun yang sudah di-fetch; kalau cache tahun itu kosong dan jaringan gagal, tanggal **tidak** digeser. Jangan mengubah ini jadi error.
+- **Geser hari libur** memakai `holidaysCache` (`nextHariKerja_`, `geserRepsLibur_`). `fetchHolidays(year)` membaca cache `ts_holidays_<tahun>` lebih dulu, lalu fetch jaringan dan **menyimpan hasilnya**; promise-nya ditunggu `pastikanLibur_` (dan dipakai bersama untuk tahun yang sama) supaya geseran memakai data terbaru. Kalau cache tahun itu kosong dan jaringan gagal, tanggal **tidak** digeser (fallback statis 2026 tetap jalan); jangan mengubah kegagalan jaringan ini jadi error.
 - `computeRepeats_` **tidak diubah**. Penggeseran libur adalah pasca-proses di pemanggilnya (`submitTask` & `repeatCalendarItem_`) — jangan pindahkan logikanya ke dalam `computeRepeats_`, jalur lama harus tetap identik.
 - **Task turunan campaign wajib `tag: 'Campaign'`**, bukan nama channel. Tag channel (`Instagram`, `Whatsapp`, dst.) membuat baris dikenali `isCampaignRow_`/`isCampaignLike` → hilang dari Task List dan dianggap campaign di sheet. Jangan diganti.
 - Rangkaian hanya dibuat untuk campaign **baru** (`!editId`). Mengubah campaign lama tidak boleh menambah task turunan.
@@ -117,3 +117,9 @@ Buka → baca tema (ts-theme) → load tugas:
 Simpan/Ubah/Hapus item:
   fetch(GAS_URL, { POST text/plain, JSON {action, data} })
 ```
+
+### 3.9 Hex di luar token yang dikecualikan (data & cetak)
+- Palet data dinamis: `COLORS`, `TT_COLOR`, `VAR_COLOR_MAP`, warna platform, dan kontras teks otomatis (`#fff`/`#111`) — warna berasal dari data pengguna, bukan tema UI.
+- Template cetak (timeline & kalender di JS, `@media print`): selalu kertas terang / hitam-putih.
+- `<meta name="theme-color">` dan `.banner-off` mode gelap `#D70000` (pengecualian kontras AA yang disengaja).
+- Aturan: hex UI di luar daftar ini wajib token (`--on-accent`, `--text`, dst.).

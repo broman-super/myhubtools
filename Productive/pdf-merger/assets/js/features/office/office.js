@@ -11,7 +11,7 @@ function loProgressAdapter(cb) {
     return function (info) {
         if (!cb) return;
         var pct = info && typeof info.percent === 'number' ? Math.round(info.percent) : null;
-        cb(info && info.message ? info.message : '', pct);
+        cb(info && info.message ? info.message : '', pct, info && info.phase ? info.phase : '');
     };
 }
 

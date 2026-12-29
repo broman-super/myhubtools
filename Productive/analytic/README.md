@@ -190,6 +190,11 @@ Bug layout di file ini mustahil dideteksi sekilas (lihat §3.1). Setelah menguba
 - **Baris hanya Kredit:** jurnal dengan `Debit` 0 dan `Kredit > 0` tetap **tidak diimpor** (bukan biaya), tetapi tidak boleh hilang tanpa jejak: `_biayaKredit` menampung nomor baris Excel, No Bukti, dan nominalnya, lalu pratinjau menampilkan **jumlah baris + total Rp** beserta daftar barisnya (pola sama dengan daftar tanggal invalid). Kolom Kredit dicari otomatis dari header (`kredit`/`credit`); di jalur pemetaan manual dicari dari `window._biayaHeaders`.
 - Pratinjau Biaya menampilkan kolom **Tanggal** — satu-satunya tempat memastikan tanggal hasil baca sebelum KIRIM DATA. Jangan dihapus tanpa pengganti.
 
+### 3.16 🔴 Top Pelanggan reseller menghitung transaksi non-penjualan — SUDAH DIPERBAIKI
+**Gejala:** daftar Top Pelanggan untuk kategori reseller/KYX bisa memasukkan transaksi bertipe transfer/kosong, dan angkanya bisa melebihi total penjualan reseller pada rentang yang sama.
+**Akar:** `buildTopPelangganForKat()` punya override `if (!isRetur && !isBatal) isPenjualan = true;` yang membatalkan whitelist, dan whitelist-nya tidak menyertakan `invoice`.
+**Perbaikan:** satu helper `klasifikasiTransaksi()` (whitelist `faktur/penjualan/sales/invoice`, retur membatalkan, tipe kosong = bukan penjualan) dipakai jalur utama `prosesData()` dan `buildTopPelangganForKat()`. Aturan: jangan menambah override permisif atau whitelist salinan kedua; ubah hanya di helper. Regresi dikunci di `tests/analytic-trend.test.js`.
+
 ---
 ## 4. Flow Data (ringkas)
 
@@ -204,3 +209,8 @@ Buka dashboard (auth: sessionStorage intel_auth)
       loop rawDataTransaksi → agregasi (rekap produk, tren, kategori, pelanggan, biaya)
       render KPI + chart + DataTables
 ```
+
+### 3.17 Token & hex
+- UI dan grafik memakai token (`--chart-1..8`, `--border` via `cssVar_()`, `--primary`, dst.).
+- `.daterangepicker` memakai token tanpa aturan `[data-theme="dark"]` khusus (otomatis ikut `:root`/`[data-theme]`).
+- Tidak ada hex UI di luar blok token; `&#10005;`/`&#039;` adalah entitas HTML, bukan warna.

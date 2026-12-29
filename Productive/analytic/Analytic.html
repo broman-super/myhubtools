@@ -728,44 +728,44 @@
             background-color: var(--surface2);
         }
 
-        /* daterangepicker (CDN) — ikut tema gelap */
-        [data-theme="dark"] .daterangepicker,
-        [data-theme="dark"] .daterangepicker .calendar-table {
+        /* daterangepicker (CDN) — token dasar, otomatis ikut tema lewat :root/[data-theme] */
+        .daterangepicker,
+        .daterangepicker .calendar-table {
             background: var(--surface);
             border-color: var(--border);
         }
 
-        [data-theme="dark"] .daterangepicker th,
-        [data-theme="dark"] .daterangepicker td,
-        [data-theme="dark"] .daterangepicker .ranges li {
+        .daterangepicker th,
+        .daterangepicker td,
+        .daterangepicker .ranges li {
             color: var(--text);
         }
 
-        [data-theme="dark"] .daterangepicker td.off,
-        [data-theme="dark"] .daterangepicker td.off.in-range,
-        [data-theme="dark"] .daterangepicker td.off.end-date {
+        .daterangepicker td.off,
+        .daterangepicker td.off.in-range,
+        .daterangepicker td.off.end-date {
             background: var(--bg);
             color: var(--muted);
         }
 
-        [data-theme="dark"] .daterangepicker td.available:hover,
-        [data-theme="dark"] .daterangepicker .ranges li:hover {
+        .daterangepicker td.available:hover,
+        .daterangepicker .ranges li:hover {
             background: var(--border);
         }
 
-        [data-theme="dark"] .daterangepicker .ranges li.active {
+        .daterangepicker .ranges li.active {
             background: var(--primary);
             color: var(--on-primary);
         }
 
-        [data-theme="dark"] .daterangepicker td.active,
-        [data-theme="dark"] .daterangepicker td.active:hover {
+        .daterangepicker td.active,
+        .daterangepicker td.active:hover {
             background: var(--primary);
             border-color: var(--primary);
         }
 
-        [data-theme="dark"] .daterangepicker select,
-        [data-theme="dark"] .daterangepicker input[type="text"] {
+        .daterangepicker select,
+        .daterangepicker input[type="text"] {
             background: var(--surface2);
             color: var(--text);
             border-color: var(--border);
@@ -1403,15 +1403,15 @@
             height: 52px;
             border-radius: 50%;
             background: var(--border);
-            -webkit-mask: radial-gradient(farthest-side, #0000 calc(100% - 4px), #000 calc(100% - 3.5px));
-                    mask: radial-gradient(farthest-side, #0000 calc(100% - 4px), #000 calc(100% - 3.5px));
+            -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), black calc(100% - 3.5px));
+                    mask: radial-gradient(farthest-side, transparent calc(100% - 4px), black calc(100% - 3.5px));
         }
         .proc-loader::before {
             content: "";
             position: absolute;
             inset: 0;
             border-radius: 50%;
-            background: conic-gradient(from 90deg, #0000 0%, var(--primary) 95%);
+            background: conic-gradient(from 90deg, transparent 0%, var(--primary) 95%);
             animation: spin .85s linear infinite;
         }
         @media (prefers-reduced-motion: reduce) {
@@ -3169,6 +3169,17 @@
             };
         }
 
+        // Klasifikasi ketat berbasis whitelist — dipakai jalur utama & Top Pelanggan
+        function klasifikasiTransaksi(tipeLow, statusLow) {
+            const tipe = String(tipeLow || '');
+            const status = String(statusLow || '');
+            const isRetur = tipe.includes('retur') || tipe.includes('kembali');
+            const isBatal = status.includes('batal') || status.includes('void') || status.includes('cancel');
+            let isPenjualan = tipe.includes('faktur') || tipe.includes('penjualan') || tipe.includes('sales') || tipe.includes('invoice');
+            if (isRetur) isPenjualan = false;
+            return { isRetur, isBatal, isPenjualan };
+        }
+
         function isResellerKategori(kat) {
             const u = String(kat || '').toUpperCase();
             return !!(kat && kat !== 'ALL' && (u.includes('RESELLER') || u.includes('KYX')));
@@ -3181,12 +3192,7 @@
                 if (b.katUp !== katFilter) return;
                 const d = b.parsedDate;
                 if (isNaN(d.getTime()) || !isDateInRange(d, gStart, gEnd)) return;
-                const tipe = b.tipeLow;
-                const status = b.statusLow;
-                const isRetur = tipe.includes('retur') || tipe.includes('kembali');
-                const isBatal = status.includes('batal') || status.includes('void') || status.includes('cancel');
-                let isPenjualan = tipe.includes('faktur') || tipe.includes('penjualan') || tipe.includes('sales');
-                if (!isRetur && !isBatal) isPenjualan = true;
+                const { isRetur, isBatal, isPenjualan } = klasifikasiTransaksi(b.tipeLow, b.statusLow);
                 if (!isPenjualan || isRetur || isBatal) return;
                 const pel = b.namaPelanggan;
                 if (!pel || pel === 'Tanpa Nama') return;
@@ -3991,14 +3997,7 @@
                     let tipe = b.tipeLow;
                     let status = b.statusLow;
 
-                    let isRetur = tipe.includes('retur') || tipe.includes('kembali');
-                    let isBatal = status.includes('batal') || status.includes('void') || status.includes('cancel');
-
-                    // Klasifikasi ketat berbasis whitelist
-                    let isPenjualan = tipe.includes('faktur') || tipe.includes('penjualan') || tipe.includes('sales') || tipe.includes('invoice');
-                    if (isRetur) {
-                        isPenjualan = false;
-                    }
+                    let { isRetur, isBatal, isPenjualan } = klasifikasiTransaksi(tipe, status);
                     if (!isRetur && !isBatal && !isPenjualan && tipe && tipe.trim() !== '') {
                         dqUnclassified++;
                     }
@@ -5259,7 +5258,7 @@
                     const s = c.options.scales && c.options.scales[ax];
                     if (s) {
                         s.ticks = Object.assign({}, s.ticks, { color: cssVar_('--text') });
-                        if (s.grid) s.grid.color = '#e2e8f0';
+                        if (s.grid) s.grid.color = cssVar_('--border');
                     }
                 });
                 if (c.options.plugins && c.options.plugins.legend && c.options.plugins.legend.labels) {

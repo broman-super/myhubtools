@@ -63,7 +63,13 @@ Rencana rinci terdaftar pada paket ini (Fase 1–12). Fitur dikerjakan surgical 
 - Badge hub angka dibaca dari `localStorage['rnd-alert-count']` (ditulis App, dibaca shell interval 5 dtk; origin berbeda, keduanya terpisah tapi konsisten).
 - `d` = toggle dark/light (ThemeProvider `storageKey="rnd-theme"`).
 
+## Verifikasi timeline (2026-12-29, RH-07)
+- Tab **Timeline** diverifikasi via Chrome headless + CDP memakai respons Supabase dimock (proyek uji dengan 3 milestone bertanggal: Selesai/Berjalan/Belum mulai).
+- Hasil: `#rnd-timeline` muncul, 3 bar tampil, label Riset/Prototipe/Uji Pasar + garis "Hari ini" + rentang 01 Des–20 Feb 27; 0 console error.
+- Bukti screenshot: `docs/verify-timeline-2026-12-29.png` (project lab tidak mengubah data Supabase produksi).
+- Catatan visual: label "Hari ini" bisa menimpa bar yang posisinya dekat garis hari ini (kosmetik, belum diubah karena RND lab).
+
 ## Next steps (jika lanjut)
-1. (Optional) Verifikasi visual & pengujian manual fitur oleh user (Fase 12). Fokus: Timeline bar (butuh milestone ber-tanggal), notifikasi, salin checklist, template, duplikasi.
+1. (Optional) Verifikasi visual & pengujian manual fitur oleh user (Fase 12). Fokus: notifikasi, salin checklist, template, duplikasi (Timeline sudah diverifikasi 2026-12-29).
 2. (Optional) Update Impeccable ke v4.3.1: `npx impeccable update` (jalankan di sesi berikutnya).
 3. (Optional) Verifikasi visual hub nyata; keluhan desain baru → tanya arah dulu (preset mist vs Design System REYNAHUB).

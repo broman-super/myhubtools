@@ -1,9 +1,19 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
+<script>
+(function () {
+  if (window.self !== window.top) return;
+  var s = localStorage.getItem('reynahub-theme') || 'system';
+  var d = s === 'dark' ? 'dark' : s === 'light' ? 'light'
+    : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  document.documentElement.setAttribute('data-theme', d);
+})();
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Meta Insight Dashboard</title>
+<link rel="stylesheet" href="../../src/styles/tools.css">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
 --bg:#f6f5f1;--card:#fff;--ink:#1d1d1b;--mut:#6b6a64;--line:#e4e2da;--acc:#e4572e;--acc2:#2e86ab;--ok:#2f9e6b}
@@ -11,7 +21,13 @@
 :root[data-theme="dark"]{--bg:#141413;--card:#1e1e1c;--ink:#f1efe8;--mut:#9a988f;--line:#323230;--acc:#ff7a4d;--acc2:#5bb4d8;--ok:#4cc790}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *,*::before,*::after{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Plus Jakarta Sans',system-ui,-apple-system,"Segoe UI",sans-serif}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 18px;background:var(--card);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.topbar-brand{font-weight:700;font-size:14px}
+.topbar-actions{display:flex;align-items:center;gap:8px}
+.topbar a,.topbar button{font:inherit;font-size:13px;color:var(--mut);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;text-decoration:none;cursor:pointer}
+.topbar a:hover,.topbar button:hover{color:var(--ink)}
+.is-embedded .topbar{display:none !important}
 .wrap{max-width:1400px;margin:0 auto;padding:20px 16px 60px}
 h1{font-size:26px;margin:0 0 4px;letter-spacing:-.02em}
 h2{font-size:15px;margin:0 0 12px}
@@ -62,6 +78,13 @@ a{color:var(--acc2)}
 </style>
 </head>
 <body>
+<header class="topbar">
+  <div class="topbar-brand">Meta Insight Dashboard</div>
+  <div class="topbar-actions">
+    <a class="no-print" href="../../index.html">Kembali ke Hub</a>
+    <button type="button" id="theme-toggle" title="Ubah tema" aria-label="Ubah tema">Ubah tema</button>
+  </div>
+</header>
 <div class="wrap">
   <h1>Meta Insight Dashboard</h1>
   <p class="sub">Ubah file CSV hasil export Meta (Facebook / Instagram) menjadi grafik dan ringkasan yang mudah dibaca. Data diproses di browser kamu dan tidak dikirim ke mana pun.</p>
@@ -71,6 +94,7 @@ a{color:var(--acc2)}
     <div class="sub" style="margin:6px 0 0">Contoh: Sep-20-2026_Oct-19-2026_xxxx.csv · Judul kolom bahasa Inggris &amp; Indonesia sama-sama didukung</div>
     <input type="file" id="file" accept=".csv,text/csv" class="hide">
     <div id="msg" class="err"></div>
+    <button id="reloadLast" type="button" class="hide" style="margin-top:10px">Muat ulang data terakhir</button>
   </div>
 
   <div id="app" class="hide">
@@ -112,7 +136,18 @@ a{color:var(--acc2)}
 const $=s=>document.querySelector(s);
 const nf=n=>Math.round(n).toLocaleString("id-ID");
 const pf=n=>(n*100).toFixed(2).replace(".",",")+"%";
+const LAST_KEY="reynahub-meta-insight-csv-v1";
 let ALL=[],sortKey="views",sortDir=-1;
+
+function updateReloadBtn(){
+  try { $("#reloadLast").classList.toggle("hide", !localStorage.getItem(LAST_KEY)); }
+  catch(e){ console.warn("Gagal membaca data terakhir Meta Insight:", e); }
+}
+function simpanDataTerakhir(text){
+  try { localStorage.setItem(LAST_KEY, text); }
+  catch(e){ console.warn("Gagal menyimpan data Meta Insight ke localStorage:", e); }
+  updateReloadBtn();
+}
 
 function parseCSV(t){
   t=t.replace(/^\uFEFF/,"");const rows=[];let r=[],c="",q=false;
@@ -159,6 +194,7 @@ function load(text){
       shares:num(r,"shares"),follows:num(r,"follows"),comments:num(r,"comments"),saves:num(r,"saves")};
     o.inter=o.likes+o.comments+o.shares+o.saves;o.er=o.reach?o.inter/o.reach:0;return o}).filter(o=>o.date);
   if(!ALL.length)throw new Error("Tidak ada baris data.");
+  simpanDataTerakhir(text);
   fillAcc(ALL.map(x=>x.acc));fill("#fType",ALL.map(x=>x.type),"Semua tipe");
   $("#app").classList.remove("hide");render()}
 
@@ -255,6 +291,38 @@ drop.ondragover=e=>{e.preventDefault();drop.classList.add("over")};
 drop.ondragleave=()=>drop.classList.remove("over");
 drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");e.dataTransfer.files[0]&&handle(e.dataTransfer.files[0])};
 $("#fAcc").onchange=accFilter;$("#fType").onchange=render;
+$("#reloadLast").onclick=()=>{
+  $("#msg").textContent="";
+  let saved=null;
+  try { saved=localStorage.getItem(LAST_KEY); }
+  catch(e){ console.warn("Gagal membaca data terakhir Meta Insight:", e); }
+  if(!saved){ updateReloadBtn(); $("#msg").textContent="Data terakhir tidak ditemukan."; return; }
+  try { load(saved); } catch(e){ $("#msg").textContent=e.message; }
+};
+updateReloadBtn();
+})();
+</script>
+<script>
+document.body.classList.toggle('is-embedded', window.self !== window.top);
+(function () {
+  var root = document.documentElement;
+  var isEmbedded = window.self !== window.top;
+  function apply(t) { root.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light'); }
+  if (isEmbedded) {
+    window.addEventListener('message', function (e) {
+      if (e.data && e.data.type === 'SET_THEME' && (e.data.theme === 'dark' || e.data.theme === 'light')) apply(e.data.theme);
+    });
+    window.parent.postMessage({ type: 'request-theme' }, '*');
+  } else {
+    apply(localStorage.getItem('reynahub-theme') === 'dark' ? 'dark' : 'light');
+  }
+  var btn = document.getElementById('theme-toggle');
+  if (btn) btn.addEventListener('click', function () {
+    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    apply(next);
+    if (isEmbedded) window.parent.postMessage({ type: 'THEME_CHANGED', theme: next }, '*');
+    else localStorage.setItem('reynahub-theme', next);
+  });
 })();
 </script>
 </body>

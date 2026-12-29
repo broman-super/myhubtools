@@ -108,7 +108,7 @@
   /* Pratinjau struk lebarnya tetap 378px (tata letak struk tidak boleh diubah);
      di layar sempit biarkan panel ini yang digeser, bukan halaman. */
   .preview-frame-wrap { display:flex; justify-content:center; transform-origin:top center; overflow-x:auto; width:100%; min-width:0; }
-  .preview-frame { width:378px; min-height:420px; border:none; border-radius:var(--radius-sm); background:#fff; box-shadow:var(--shadow-sm); flex-shrink:0; }
+  .preview-frame { width:378px; min-height:420px; border:none; border-radius:var(--radius-sm); background:var(--surface); box-shadow:var(--shadow-sm); flex-shrink:0; }
   @media (max-width:900px){ .main{ grid-template-columns:1fr; } .preview-pane{ position:static; top:auto; } }
   @media (max-width:680px){ .main{ padding:20px 14px 100px; gap:16px; } }
   .full-col { grid-column:1/-1; }
@@ -309,8 +309,8 @@
   .btn-secondary:active { box-shadow:var(--press);transform:translateY(0); }
   @media (hover:hover){ .btn-secondary:hover{ transform:translateY(-2px);box-shadow:var(--shadow-md);border-color:var(--accent);color:var(--accent); } }
   .btn-primary { background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow-md);transition:all .2s cubic-bezier(.4,0,.2,1); }
-  .btn-primary:active { background:color-mix(in srgb,var(--accent),#000 18%);transform:translateY(0);box-shadow:var(--shadow-sm); }
-  @media (hover:hover){ .btn-primary:hover{ background:color-mix(in srgb,var(--accent),#000 14%);transform:translateY(-2px);box-shadow:var(--shadow-lg); } }
+  .btn-primary:active { background:color-mix(in srgb,var(--accent),black 18%);transform:translateY(0);box-shadow:var(--shadow-sm); }
+  @media (hover:hover){ .btn-primary:hover{ background:color-mix(in srgb,var(--accent),black 14%);transform:translateY(-2px);box-shadow:var(--shadow-lg); } }
   .btn:disabled { opacity:.5;cursor:not-allowed;pointer-events:none; }
 
   @media (max-width:680px){
@@ -360,7 +360,7 @@
   @media (hover:hover){ .btn-sm:hover{ background:var(--bg); } }
   .btn-sm:active{ background:var(--bg); }
   .btn-sm.grn    { background:var(--accent);color:var(--on-accent);border-color:var(--accent); }
-  .btn-sm.grn:active { background:color-mix(in srgb,var(--accent),#000 14%); }
+  .btn-sm.grn:active { background:color-mix(in srgb,var(--accent),black 14%); }
 
   /* ══════════════════════════════════════════════════
      SPINNER
