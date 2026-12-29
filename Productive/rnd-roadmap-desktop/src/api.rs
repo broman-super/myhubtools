@@ -1,6 +1,18 @@
+use std::time::Duration;
+
 use crate::config::{GAS_URL, SUPABASE_ANON_KEY, SUPABASE_URL, WRITE_TOKEN};
 use crate::model::Project;
 use serde_json::{json, Value};
+
+pub const HTTP_TIMEOUT_SECS: u64 = 30;
+
+/// Klien HTTP bersama: semua panggilan jaringan wajib punya batas waktu agar UI tidak menggantung.
+pub fn http_client() -> Result<reqwest::Client, String> {
+    reqwest::Client::builder()
+        .timeout(Duration::from_secs(HTTP_TIMEOUT_SECS))
+        .build()
+        .map_err(|e| format!("Gagal menyiapkan klien HTTP: {e}"))
+}
 
 pub fn parse_project_rows(v: Value) -> Result<Vec<Project>, String> {
     let rows = match v {
@@ -63,11 +75,13 @@ pub fn check_sync_response(status: u16, body: &str) -> Result<(), String> {
     if !(200..300).contains(&status) {
         return Err(format!("Gagal menyimpan roadmap ({status})"));
     }
-    let parsed: Value = match serde_json::from_str(body) {
-        Ok(v) => v,
-        // GAS kadang mengembalikan bukan JSON saat sukses; HTTP 2xx dianggap berhasil.
-        Err(_) => return Ok(()),
-    };
+    let trimmed = body.trim();
+    let lower = trimmed.to_ascii_lowercase();
+    if lower.starts_with("<!doctype") || lower.starts_with("<html") {
+        return Err("Respons simpan berupa halaman HTML, bukan JSON".into());
+    }
+    let parsed: Value = serde_json::from_str(trimmed)
+        .map_err(|_| "Respons simpan bukan JSON yang valid".to_string())?;
     if parsed.get("success") == Some(&Value::Bool(false)) {
         let message = parsed
             .get("error")
@@ -254,7 +268,19 @@ mod tests {
     fn sync_response_handles_http_status_and_success_false() {
         assert!(check_sync_response(200, r#"{"success":true}"#).is_ok());
         assert!(check_sync_response(200, r#"{"ok":true}"#).is_ok());
-        assert!(check_sync_response(200, "bukan json").is_ok());
+
+        let err = check_sync_response(200, "bukan json").expect_err("2xx bukan JSON harus error");
+        assert!(err.to_lowercase().contains("json"), "pesan: {err}");
+
+        let err = check_sync_response(200, "<!DOCTYPE html><html><body>Login</body></html>")
+            .expect_err("2xx HTML harus error");
+        assert!(err.to_lowercase().contains("html"), "pesan: {err}");
+
+        let err = check_sync_response(200, "  <html>ok</html>").expect_err("2xx HTML harus error");
+        assert!(err.to_lowercase().contains("html"), "pesan: {err}");
+
+        let err = check_sync_response(200, "").expect_err("2xx kosong harus error");
+        assert!(err.to_lowercase().contains("json"), "pesan: {err}");
 
         let err = check_sync_response(500, "boom").expect_err("HTTP 500 harus error");
         assert!(err.contains("500"), "pesan: {err}");
@@ -269,5 +295,10 @@ mod tests {
         let err = check_sync_response(200, r#"{"success":false}"#)
             .expect_err("success:false tanpa pesan harus error");
         assert!(!err.is_empty());
+    }
+
+    #[test]
+    fn http_client_is_built_with_timeout() {
+        assert!(http_client().is_ok());
     }
 }

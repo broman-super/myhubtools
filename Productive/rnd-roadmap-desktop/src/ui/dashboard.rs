@@ -47,6 +47,7 @@ pub fn Dashboard(
     let mut show_archived = use_signal(|| false);
 
     let today = crate::state::today_wib();
+    let ready = matches!(status, LoadStatus::Ready);
 
     let content: Element = match status {
         LoadStatus::Loading => rsx! {
@@ -172,11 +173,13 @@ pub fn Dashboard(
                     h1 { class: "dashboard-title", "Dashboard" }
                     p { class: "dashboard-subtitle", "Ringkasan progres produk baru Divisi R&D." }
                 }
-                button {
-                    class: "btn btn-primary",
-                    r#type: "button",
-                    onclick: move |_| on_new_project.call(()),
-                    "Proyek Baru"
+                if ready {
+                    button {
+                        class: "btn btn-primary",
+                        r#type: "button",
+                        onclick: move |_| on_new_project.call(()),
+                        "Proyek Baru"
+                    }
                 }
             }
             {content}

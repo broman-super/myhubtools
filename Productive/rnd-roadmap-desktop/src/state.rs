@@ -147,6 +147,12 @@ impl AutoSaveState {
         self.failures <= MAX_SAVE_RETRIES
     }
 
+    /// Catat kegagalan yang tidak dijadwalkan retry otomatis (jatah retry habis).
+    pub fn record_fatal_failure(&mut self, message: String) {
+        self.failures = MAX_SAVE_RETRIES + 1;
+        self.status = SaveStatus::Error(message);
+    }
+
     pub fn is_retrying(&self) -> bool {
         matches!(self.status, SaveStatus::Error(_)) && self.failures <= MAX_SAVE_RETRIES
     }
@@ -272,6 +278,12 @@ impl CloseGuard {
                 CloseOutcome::SaveFailed(message)
             }
         }
+    }
+
+    /// Batalkan niat keluar saat simpan masih berjalan; jendela tetap terbuka.
+    pub fn cancel_saving(&mut self) -> CloseOutcome {
+        *self = CloseGuard::Idle;
+        CloseOutcome::Stay
     }
 
     pub fn stay_after_failure(&mut self) -> CloseOutcome {
@@ -449,7 +461,11 @@ pub fn milestone_update(
     m.status = fields.status;
     m.target_date = fields.target_date;
     if m.status == "Selesai" {
-        if !was_done || m.completed_at.is_none() {
+        let has_completed = m
+            .completed_at
+            .as_deref()
+            .is_some_and(|s| !s.trim().is_empty());
+        if !was_done || !has_completed {
             m.completed_at = Some(today.to_string());
         }
     } else {
@@ -541,7 +557,11 @@ pub fn checklist_update(
     item.notes = fields.notes;
     item.is_completed = fields.is_completed;
     if item.is_completed {
-        if !was_done || item.completed_at.is_none() {
+        let has_completed = item
+            .completed_at
+            .as_deref()
+            .is_some_and(|s| !s.trim().is_empty());
+        if !was_done || !has_completed {
             item.completed_at = Some(today.to_string());
         }
     } else {
@@ -1350,6 +1370,11 @@ mod tests {
         // Tidak ada batch yang bisa dikirim → status Saving berhenti, bukan menggantung.
         state.stop_saving();
         assert_eq!(state.status(), &SaveStatus::Idle);
+
+        // Kegagalan fatal (mis. klien HTTP gagal dibuat) langsung error persisten.
+        state.record_fatal_failure("klien gagal".into());
+        assert!(state.is_failed());
+        assert!(!state.is_retrying());
     }
 
     #[test]
@@ -1400,6 +1425,15 @@ mod tests {
         assert_eq!(guard.finish_save(Ok(())), CloseOutcome::CloseNow);
         assert_eq!(guard, CloseGuard::Idle);
 
+        // Batal saat Saving → kembali ke aplikasi; simpan yang selesai belakangan tidak menutup jendela.
+        assert_eq!(guard.request_close(true), CloseDecision::Confirm);
+        assert_eq!(guard.choose(CloseChoice::SaveAndExit), CloseOutcome::StartSave);
+        assert_eq!(guard, CloseGuard::Saving);
+        assert_eq!(guard.cancel_saving(), CloseOutcome::Stay);
+        assert_eq!(guard, CloseGuard::Idle);
+        assert_eq!(guard.finish_save(Ok(())), CloseOutcome::Stay);
+        assert_eq!(guard, CloseGuard::Idle);
+
         // Simpan & Keluar gagal → tawarkan tetap di aplikasi atau buang eksplisit.
         assert_eq!(guard.request_close(true), CloseDecision::Confirm);
         assert_eq!(guard.choose(CloseChoice::SaveAndExit), CloseOutcome::StartSave);
@@ -1425,6 +1459,129 @@ mod tests {
         assert_eq!(guard.finish_save(Err("gagal".into())), CloseOutcome::SaveFailed("gagal".into()));
         assert_eq!(guard.discard_after_failure(), CloseOutcome::DiscardAndClose);
         assert_eq!(guard, CloseGuard::Idle);
+    }
+
+    #[test]
+    fn blank_completed_at_filled_but_non_empty_preserved() {
+        let mut projects = vec![project("p1", "Proyek", "P1", "On Track")];
+        let mut queue = SaveQueue::new();
+        let mid = milestone_add(
+            &mut projects,
+            &mut queue,
+            "p1",
+            Milestone {
+                title: "Riset".into(),
+                status: "Selesai".into(),
+                completed_at: Some("".into()),
+                ..Default::default()
+            },
+            "2026-06-01",
+        )
+        .expect("milestone");
+        {
+            let m = find_ms(&projects, "p1", &mid);
+            assert_eq!(m.completed_at.as_deref(), Some("2026-06-01"));
+        }
+        // Existing completed_at kosong/spasi saat edit status tetap Selesai → diisi today.
+        {
+            let p = find_project_mut(&mut projects, "p1").expect("proyek");
+            let m = find_milestone_mut(&mut p.milestones, &mid).expect("milestone");
+            m.completed_at = Some("   ".into());
+        }
+        assert!(milestone_update(
+            &mut projects,
+            &mut queue,
+            "p1",
+            &mid,
+            Milestone {
+                title: "Riset".into(),
+                status: "Selesai".into(),
+                ..Default::default()
+            },
+            "2026-06-20"
+        ));
+        assert_eq!(
+            find_ms(&projects, "p1", &mid).completed_at.as_deref(),
+            Some("2026-06-20")
+        );
+        // Nilai non-kosong dipertahankan.
+        assert!(milestone_update(
+            &mut projects,
+            &mut queue,
+            "p1",
+            &mid,
+            Milestone {
+                title: "Riset v2".into(),
+                status: "Selesai".into(),
+                ..Default::default()
+            },
+            "2026-06-25"
+        ));
+        assert_eq!(
+            find_ms(&projects, "p1", &mid).completed_at.as_deref(),
+            Some("2026-06-20")
+        );
+
+        let cid = checklist_add(
+            &mut projects,
+            &mut queue,
+            "p1",
+            &mid,
+            ChecklistItem {
+                title: "Survey".into(),
+                is_completed: true,
+                completed_at: Some("".into()),
+                ..Default::default()
+            },
+            "2026-06-01",
+        )
+        .expect("checklist");
+        {
+            let c = &find_ms(&projects, "p1", &mid).checklist[0];
+            assert_eq!(c.completed_at.as_deref(), Some("2026-06-01"));
+        }
+        {
+            let p = find_project_mut(&mut projects, "p1").expect("proyek");
+            let m = find_milestone_mut(&mut p.milestones, &mid).expect("milestone");
+            let c = m.checklist.iter_mut().find(|c| c.id == cid).expect("item");
+            c.completed_at = Some("".into());
+        }
+        assert!(checklist_update(
+            &mut projects,
+            &mut queue,
+            "p1",
+            &mid,
+            &cid,
+            ChecklistItem {
+                title: "Survey".into(),
+                is_completed: true,
+                ..Default::default()
+            },
+            "2026-06-22"
+        ));
+        {
+            let c = &find_ms(&projects, "p1", &mid).checklist[0];
+            assert_eq!(c.completed_at.as_deref(), Some("2026-06-22"));
+        }
+        assert!(checklist_update(
+            &mut projects,
+            &mut queue,
+            "p1",
+            &mid,
+            &cid,
+            ChecklistItem {
+                title: "Survey v2".into(),
+                is_completed: true,
+                ..Default::default()
+            },
+            "2026-06-23"
+        ));
+        assert_eq!(
+            find_ms(&projects, "p1", &mid).checklist[0]
+                .completed_at
+                .as_deref(),
+            Some("2026-06-22")
+        );
     }
 
     #[test]

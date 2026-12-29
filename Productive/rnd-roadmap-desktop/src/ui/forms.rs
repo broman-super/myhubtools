@@ -96,7 +96,6 @@ pub fn ProjectForm(
     rsx! {
         div {
             class: "modal-backdrop",
-            onclick: move |_| on_close.call(()),
             form {
                 class: "modal",
                 onclick: move |evt| evt.stop_propagation(),
@@ -293,7 +292,6 @@ pub fn MilestoneForm(
     rsx! {
         div {
             class: "modal-backdrop",
-            onclick: move |_| on_close.call(()),
             form {
                 class: "modal",
                 onclick: move |evt| evt.stop_propagation(),
@@ -407,7 +405,6 @@ pub fn ChecklistForm(
     rsx! {
         div {
             class: "modal-backdrop",
-            onclick: move |_| on_close.call(()),
             form {
                 class: "modal",
                 onclick: move |evt| evt.stop_propagation(),

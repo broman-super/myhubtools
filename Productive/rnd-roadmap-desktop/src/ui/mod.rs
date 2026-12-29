@@ -71,7 +71,13 @@ async fn perform_save_cycle(
     mut save_queue: Signal<SaveQueue>,
     mut save_state: Signal<AutoSaveState>,
 ) -> Result<(), String> {
-    let client = reqwest::Client::new();
+    let client = match crate::api::http_client() {
+        Ok(client) => client,
+        Err(message) => {
+            save_state.write().record_fatal_failure(message.clone());
+            return Err(message);
+        }
+    };
     loop {
         let batch = {
             let list = projects.peek().clone();
@@ -226,7 +232,13 @@ pub fn App() -> Element {
         let _ = reload();
         load_status.set(LoadStatus::Loading);
         spawn(async move {
-            let client = reqwest::Client::new();
+            let client = match crate::api::http_client() {
+                Ok(client) => client,
+                Err(err) => {
+                    load_status.set(LoadStatus::Failed(err));
+                    return;
+                }
+            };
             match crate::api::load_projects(&client).await {
                 Ok(list) => {
                     projects.set(list);
@@ -299,6 +311,9 @@ pub fn App() -> Element {
                 status: load_status(),
                 on_open_project: move |id: String| selected.set(Some(id)),
                 on_new_project: move |_| {
+                    if !matches!(load_status(), LoadStatus::Ready) {
+                        return;
+                    }
                     editing_project.set(None);
                     form_open.set(true);
                 },
@@ -322,6 +337,9 @@ pub fn App() -> Element {
                     form_open.set(false);
                 },
                 on_save: move |fields: Project| {
+                    if !form_open() {
+                        return;
+                    }
                     let editing_id = editing_project().map(|p| p.id);
                     {
                         let mut list = projects.write();
@@ -396,6 +414,9 @@ pub fn App() -> Element {
     };
     let on_close_stay = move |_| {
         close_guard.write().stay_after_failure();
+    };
+    let on_close_cancel_saving = move |_| {
+        close_guard.write().cancel_saving();
     };
     let on_close_discard = {
         let desktop = desktop.clone();
@@ -493,6 +514,7 @@ pub fn App() -> Element {
                     on_discard: on_close_discard,
                     on_save: on_close_save,
                     on_stay: on_close_stay,
+                    on_cancel_saving: on_close_cancel_saving,
                 }
             }
         }
@@ -506,6 +528,7 @@ fn CloseGuardDialog(
     on_discard: EventHandler<()>,
     on_save: EventHandler<()>,
     on_stay: EventHandler<()>,
+    on_cancel_saving: EventHandler<()>,
 ) -> Element {
     match guard {
         CloseGuard::Idle => rsx! {},
@@ -563,6 +586,14 @@ fn CloseGuardDialog(
                         div { class: "modal-saving-row",
                             div { class: "spinner" }
                             p { class: "modal-message", "Menunggu perubahan tersimpan sebelum keluar..." }
+                        }
+                    }
+                    div { class: "modal-footer",
+                        button {
+                            class: "btn btn-secondary",
+                            r#type: "button",
+                            onclick: move |_| on_cancel_saving.call(()),
+                            "Batal / Tetap di aplikasi"
                         }
                     }
                 }

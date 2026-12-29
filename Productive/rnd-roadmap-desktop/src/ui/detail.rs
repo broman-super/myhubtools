@@ -137,19 +137,21 @@ pub fn Detail(
                 initial,
                 on_close: move |_| milestone_modal.set(None),
                 on_save: move |fields: Milestone| {
+                    let Some(target_now) = milestone_modal() else {
+                        return;
+                    };
                     let today = today_wib();
-                    let target_now = milestone_modal();
                     {
                         let mut p = projects.write();
                         let mut q = save_queue.write();
                         match target_now {
-                            Some(MilestoneTarget::NewRoot) => {
+                            MilestoneTarget::NewRoot => {
                                 milestone_add(&mut p, &mut q, &pid, fields, &today);
                             }
-                            Some(MilestoneTarget::NewChild(parent)) => {
+                            MilestoneTarget::NewChild(parent) => {
                                 milestone_add_child(&mut p, &mut q, &pid, &parent, fields, &today);
                             }
-                            Some(MilestoneTarget::Edit(existing)) => {
+                            MilestoneTarget::Edit(existing) => {
                                 milestone_update(
                                     &mut p,
                                     &mut q,
@@ -159,7 +161,6 @@ pub fn Detail(
                                     &today,
                                 );
                             }
-                            None => {}
                         }
                     }
                     milestone_modal.set(None);
@@ -182,12 +183,14 @@ pub fn Detail(
                 initial,
                 on_close: move |_| checklist_modal.set(None),
                 on_save: move |item: ChecklistItem| {
+                    let Some(target) = checklist_modal() else {
+                        return;
+                    };
                     let today = today_wib();
-                    let existing = checklist_modal().and_then(|t| t.item);
                     {
                         let mut p = projects.write();
                         let mut q = save_queue.write();
-                        match existing {
+                        match target.item {
                             Some(existing) => {
                                 checklist_update(
                                     &mut p,
@@ -248,8 +251,11 @@ pub fn Detail(
                 confirm_label,
                 on_cancel: move |_| confirm.set(None),
                 on_confirm: move |_| {
-                    match confirm() {
-                        Some(ConfirmAction::DeleteProject) => {
+                    let Some(action) = confirm() else {
+                        return;
+                    };
+                    match action {
+                        ConfirmAction::DeleteProject => {
                             {
                                 let mut p = projects.write();
                                 let mut q = save_queue.write();
@@ -258,7 +264,7 @@ pub fn Detail(
                             confirm.set(None);
                             on_deleted.call(());
                         }
-                        Some(ConfirmAction::DeleteMilestone { id, .. }) => {
+                        ConfirmAction::DeleteMilestone { id, .. } => {
                             {
                                 let mut p = projects.write();
                                 let mut q = save_queue.write();
@@ -266,11 +272,11 @@ pub fn Detail(
                             }
                             confirm.set(None);
                         }
-                        Some(ConfirmAction::DeleteChecklist {
+                        ConfirmAction::DeleteChecklist {
                             milestone_id,
                             item_id,
                             ..
-                        }) => {
+                        } => {
                             {
                                 let mut p = projects.write();
                                 let mut q = save_queue.write();
@@ -278,7 +284,6 @@ pub fn Detail(
                             }
                             confirm.set(None);
                         }
-                        None => {}
                     }
                 },
             }
