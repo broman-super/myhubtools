@@ -80,3 +80,5 @@ Productive/nwb-analytics/nwb-private-link.txt
 
 # Rust build target (RND Roadmap Desktop)
 Productive/rnd-roadmap-desktop/target/
+# Rust build target (ReynaHub Desktop)
+Productive/reynahub-desktop/target/
