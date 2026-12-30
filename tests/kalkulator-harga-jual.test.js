@@ -27,7 +27,7 @@ const documentStub = {
   body: { className: '' }
 };
 const windowStub = { self: 1, top: 1 };
-const api = new Function('document', 'window', src + '\nreturn { F, V, num, costs, profit, solve, setP(x) { p = x; } };')(documentStub, windowStub);
+const api = new Function('document', 'window', src + '\nreturn { F, V, num, costs, profit, solve, draw, setP(x) { p = x; } };')(documentStub, windowStub);
 
 let pass = 0, fail = 0;
 function eq(actual, expected, label) {
@@ -40,8 +40,28 @@ function near(actual, expected, tol, label) {
   else { fail++; console.error('FAIL ' + label + ': expected ' + expected + ' ± ' + tol + ', got ' + actual); }
 }
 
-// 1. Tokopedia default: rekomendasi harga harus menghasilkan laba ≈ target Rp45.000.
+// 0. Default produk kosong; biaya platform non-aktif tidak menampilkan input.
+eq(api.V.tp.hpp, '', 'default HPP Tokopedia kosong');
+eq(api.V.tp.target, '', 'default target Tokopedia kosong');
+eq(api.V.tp.sell, '', 'default harga jual Tokopedia kosong');
+eq(els.fees.innerHTML.includes('fee-off'), true, 'biaya non-aktif memakai placeholder Rp ,-');
+eq(api.F.tp[4][3], 0, 'default Program pemasaran lainnya non-aktif');
+api.draw();
+const beforeToggle = els.fees.innerHTML;
+eq(/data-i="4"[^>]*data-k="1"/.test(beforeToggle), false, 'baris non-aktif tidak punya input persen');
+const offToggle = { type: 'checkbox', checked: false, value: 'on', dataset: { i: '0', k: '3' } };
+inputHandler({ target: offToggle });
+eq(api.F.tp[0][3], false, 'checkbox non-aktif tersimpan');
+eq(/data-i="0"[^>]*data-k="1"/.test(els.fees.innerHTML), false, 'baris yang dinonaktifkan menyembunyikan input persen');
+eq(els.fees.innerHTML.includes('fee-off'), true, 'baris yang dinonaktifkan menampilkan placeholder');
+const onToggle = { type: 'checkbox', checked: true, value: 'on', dataset: { i: '0', k: '3' } };
+inputHandler({ target: onToggle });
+eq(api.F.tp[0][3], true, 'checkbox aktif kembali tersimpan');
+eq(/data-i="0"[^>]*data-k="1"/.test(els.fees.innerHTML), true, 'baris yang diaktifkan menampilkan input persen');
+
+// 1. Tokopedia: rekomendasi harga harus menghasilkan laba ≈ target Rp45.000.
 api.setP('tp');
+Object.assign(api.V.tp, { hpp: '60000', target: '45000', tType: 'rp', opPct: '31', opRp: '0', roi: '15' });
 const priceTp = api.solve();
 eq(typeof priceTp, 'number', 'Tokopedia solve mengembalikan harga');
 near(api.profit(priceTp, true), 45000, 1, 'Tokopedia laba ≈ target 45.000');
@@ -50,8 +70,9 @@ eq(costTp['Harga Pokok Penjualan (HPP)'], 60000, 'Tokopedia HPP masuk biaya');
 near(costTp['Biaya operasional'], priceTp * 0.31, 0.01, 'Tokopedia biaya operasional 31% dari harga');
 eq(api.F.tp.length, 6, 'Tokopedia punya 6 baris biaya');
 
-// 2. Shopee default (laba tanpa biaya bersyarat vs dengan biaya bersyarat).
+// 2. Shopee (laba tanpa biaya bersyarat vs dengan biaya bersyarat).
 api.setP('sp');
+Object.assign(api.V.sp, { hpp: '350000', sell: '650000', opPct: '0', opRp: '0', proc: '1250', roi: '0' });
 near(api.profit(650000, true), 61690, 1, 'Shopee laba bersih dengan biaya bersyarat');
 near(api.profit(650000, false), 155875, 1, 'Shopee laba tanpa biaya bersyarat');
 const costSp = Object.fromEntries(api.costs(650000, true));

@@ -166,6 +166,23 @@
       font-size: 13px;
     }
     .row > span { flex: 1; min-width: 0; }
+    .row.off > span:not(.fee-off) { color: var(--muted); }
+    .fee-off {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      min-height: 36px;
+      min-width: 124px;
+      padding: 8px 9px;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface2);
+      color: var(--muted);
+      opacity: .65;
+      font-variant-numeric: tabular-nums;
+      user-select: none;
+    }
+    .result-hint { color: var(--muted); font-size: 13px; line-height: 1.5; }
     input, select {
       font: inherit;
       color: var(--text);
@@ -190,6 +207,7 @@
     .result-label { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
     #price { font-size: clamp(28px, 6vw, 36px); font-weight: 800; color: var(--primary); margin: 4px 0 12px; letter-spacing: -.03em; line-height: 1.1; overflow-wrap: anywhere; }
     #price.bad { color: var(--danger); }
+    #price.empty { color: var(--muted); }
     .out { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 13px; }
     .out span:last-child { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
     .total { border-top: 1px solid var(--border); font-weight: 800; font-size: 15px; margin-top: 10px; padding-top: 10px; }
@@ -270,13 +288,13 @@
           </div>
 
           <h2>Produk</h2>
-          <label class="row"><span>Harga pokok (HPP), Rp</span><input id="hpp" type="number" min="0" inputmode="numeric"></label>
-          <label class="row" id="rowPrice"><span>Harga jual, Rp</span><input id="sell" type="number" min="0" inputmode="numeric"></label>
-          <label class="row" id="rowTarget"><span>Target keuntungan</span><select id="tType" aria-label="Satuan target keuntungan"><option value="rp">Rp</option><option value="pct">%</option></select><input id="target" type="text" inputmode="numeric" aria-label="Nilai target keuntungan"></label>
+          <label class="row"><span>Harga pokok (HPP), Rp</span><input id="hpp" type="number" min="0" inputmode="numeric" placeholder="Contoh: 60.000"></label>
+          <label class="row" id="rowPrice"><span>Harga jual, Rp</span><input id="sell" type="number" min="0" inputmode="numeric" placeholder="Contoh: 291.154"></label>
+          <label class="row" id="rowTarget"><span>Target keuntungan</span><select id="tType" aria-label="Satuan target keuntungan"><option value="rp">Rp</option><option value="pct">%</option></select><input id="target" type="text" inputmode="numeric" aria-label="Nilai target keuntungan" placeholder="Contoh: 45.000"></label>
 
           <h2>Operasional</h2>
-          <label class="row"><span>Biaya operasional, % dari harga</span><input id="opPct" type="text" inputmode="decimal"></label>
-          <label class="row"><span>Biaya operasional tetap, Rp per pesanan</span><input id="opRp" type="number" min="0" inputmode="numeric"></label>
+          <label class="row"><span>Biaya operasional, % dari harga</span><input id="opPct" type="text" inputmode="decimal" placeholder="Contoh: 31"></label>
+          <label class="row"><span>Biaya operasional tetap, Rp per pesanan</span><input id="opRp" type="number" min="0" inputmode="numeric" placeholder="Contoh: 0"></label>
 
           <h2>Biaya platform dan program</h2>
           <small class="fees-hint">Centang biaya yang berlaku. Persen bisa diubah; “maks” 0 berarti tanpa batas.</small>
@@ -326,8 +344,8 @@
       sp: [['Biaya administrasi', 8.25, 0, 1], ['Biaya pembayaran Mall', 0, 0, 0], ['Gratis Ongkir XTRA', 9.5, 60000, 1], ['Promo XTRA', 4.5, 0, 1], ['SPayLater XTRA (3 bulan)', 2.5, 0, 1, 1], ['AMS / afiliasi (+PPN 11%)', 9, 0, 1, 1], ['Live XTRA', 2, 0, 1, 1], ['Video XTRA', 2, 0, 0, 1], ['Pre-Order', 3, 0, 0], ['Asuransi pengiriman', 0.5, 0, 0]]
     };
     const V = {
-      tp: { hpp: 60000, sell: 291154, target: 45000, tType: 'rp', opPct: 31, opRp: 0, roi: 15 },
-      sp: { hpp: 350000, sell: 650000, target: 100000, tType: 'rp', opPct: 0, opRp: 0, proc: 1250, roi: 0 }
+      tp: { hpp: '', sell: '', target: '', tType: 'rp', opPct: '', opRp: '', roi: '' },
+      sp: { hpp: '', sell: '', target: '', tType: 'rp', opPct: '', opRp: '', proc: '', roi: '' }
     };
     const ids = ['hpp', 'sell', 'target', 'tType', 'opPct', 'opRp'];
     let p = 'tp', mode = 'srp';
@@ -366,9 +384,22 @@
     const line = (a, b, cls = '') => `<div class="out ${cls}"><span>${a}</span><span>${b}</span></div>`;
 
     function calc() {
-      const price = mode === 'srp' ? solve() : num(V[p].sell);
+      const v = V[p];
       $('label').textContent = mode === 'srp' ? 'Rekomendasi harga jual' : 'Keuntungan bersih';
       $('label').className = 'result-label';
+      const kosong = mode === 'srp'
+        ? (String(v.hpp).trim() === '' || String(v.target).trim() === '')
+        : (String(v.hpp).trim() === '' || String(v.sell).trim() === '');
+      if (kosong) {
+        $('price').textContent = '—';
+        $('price').className = 'empty';
+        $('summary').innerHTML = '<div class="result-hint">' + (mode === 'srp'
+          ? 'Isi HPP dan target keuntungan untuk melihat rekomendasi harga jual.'
+          : 'Isi HPP dan harga jual untuk melihat keuntungan bersih.') + '</div>';
+        $('detail').innerHTML = '';
+        return;
+      }
+      const price = mode === 'srp' ? solve() : num(v.sell);
       if (price === null) {
         $('price').textContent = 'Tidak tercapai';
         $('price').className = 'bad';
@@ -403,10 +434,17 @@
       [['bTp', p === 'tp'], ['bSp', p === 'sp'], ['mSrp', mode === 'srp'], ['mMar', mode === 'mar']].forEach(([i, on]) => $(i).setAttribute('aria-pressed', on ? 'true' : 'false'));
       $('rowPrice').style.display = mode === 'mar' ? '' : 'none';
       $('rowTarget').style.display = mode === 'srp' ? '' : 'none';
-      $('fees').innerHTML = (p === 'sp' ? '<p class="note"><b>Catatan:</b> Biaya administrasi Shopee berbeda tiap kategori produk. Angka awal 8,25% diambil dari contoh kategori Sepeda Motor &gt; Aksesoris Sepeda Motor (penjual Star+). Cek tarif kategorimu di Seller Center, lalu ubah persennya di bawah.</p>' : '') + F[p].map((f, i) => `<div class="row"><input type="checkbox" aria-label="Aktifkan ${f[0]}" data-i="${i}" data-k="3" ${f[3] ? 'checked' : ''}><span>${f[0]}</span><input class="s" type="text" inputmode="decimal" aria-label="Persen ${f[0]}" data-i="${i}" data-k="1" value="${String(f[1]).replace('.', ',')}">%<small>maks</small><input class="s" type="number" min="0" aria-label="Maksimum ${f[0]}" data-i="${i}" data-k="2" value="${f[2]}"></div>`).join('')
-        + (p === 'sp' ? `<label class="row"><span>Biaya proses pesanan, Rp</span><input type="number" min="0" data-v="proc" value="${v.proc}"></label>` : '')
-        + `<label class="row"><span>ROI iklan (0 = tanpa iklan)</span><input type="text" inputmode="decimal" data-v="roi" value="${String(v.roi).replace('.', ',')}"></label>`;
+      const feeRow = (f, i) => {
+        const on = !!f[3];
+        return `<div class="row fee-row${on ? '' : ' off'}"><input type="checkbox" aria-label="Aktifkan ${f[0]}" data-i="${i}" data-k="3" ${on ? 'checked' : ''}><span>${f[0]}</span>${on
+          ? `<input class="s" type="text" inputmode="decimal" aria-label="Persen ${f[0]}" data-i="${i}" data-k="1" value="${String(f[1]).replace('.', ',')}">%<small>maks</small><input class="s" type="number" min="0" aria-label="Maksimum ${f[0]}" data-i="${i}" data-k="2" value="${f[2]}">`
+          : '<span class="fee-off" title="Centang untuk mengatur biaya" aria-label="Belum aktif">Rp ,-</span>'}</div>`;
+      };
+      $('fees').innerHTML = (p === 'sp' ? '<p class="note"><b>Catatan:</b> Biaya administrasi Shopee berbeda tiap kategori produk. Angka awal 8,25% diambil dari contoh kategori Sepeda Motor &gt; Aksesoris Sepeda Motor (penjual Star+). Cek tarif kategorimu di Seller Center, lalu ubah persennya di bawah.</p>' : '') + F[p].map(feeRow).join('')
+        + (p === 'sp' ? `<label class="row"><span>Biaya proses pesanan, Rp</span><input type="number" min="0" data-v="proc" placeholder="Contoh: 1.250" value="${v.proc}"></label>` : '')
+        + `<label class="row"><span>ROI iklan (0 = tanpa iklan)</span><input type="text" inputmode="decimal" data-v="roi" placeholder="Contoh: 15" value="${String(v.roi).replace('.', ',')}"></label>`;
       $('target').inputMode = v.tType === 'rp' ? 'numeric' : 'decimal';
+      $('target').placeholder = v.tType === 'pct' ? 'Contoh: 15' : 'Contoh: 45.000';
       document.querySelectorAll('section input').forEach(t => {
         if (money(t)) { t.type = 'text'; t.inputMode = 'numeric'; t.value = fmt(t.value); }
       });
@@ -429,6 +467,7 @@
       // parseFloat("60.000") = 60, bukan 60000.
       if (d.i) F[p][d.i][d.k] = t.type === 'checkbox' ? t.checked : num(val);
       else V[p][d.v || t.id] = val;
+      if (t.type === 'checkbox') { draw(); return; }
       if (t.id === 'tType') { V[p].target = ''; draw(); } else calc();
     });
     $('bTp').onclick = () => { p = 'tp'; draw(); };
