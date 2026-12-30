@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <script>
+    (function () {
+      if (window.self !== window.top) return;
+      var s = localStorage.getItem('reynahub-theme') || 'system';
+      var d = s === 'dark' ? 'dark' : s === 'light' ? 'light'
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', d);
+    })();
+  </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Kalkulator Harga Jual — REYNAHUB</title>
+  <meta name="description" content="Kalkulator harga jual marketplace untuk Tokopedia/TikTok Shop dan Shopee: hitung HPP, biaya admin, program, iklan, dan target margin.">
+  <link rel="stylesheet" href="../../src/styles/tools.css">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface2: #f1f5f9;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: rgba(15, 23, 42, .08);
+      --primary: #ff0000;
+      --primary-light: #ff7b7b;
+      --primary-soft: color-mix(in srgb, #ff0000 10%, transparent);
+      --on-primary: #ffffff;
+      --danger: #ef4444;
+      --danger-soft: color-mix(in srgb, #ef4444 10%, transparent);
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-bento: 18px;
+      --radius-full: 999px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, .05);
+      --shadow-md: 0 10px 24px -12px rgba(15, 23, 42, .16);
+      --focus-ring: 0 0 0 3px color-mix(in srgb, #ff0000 15%, transparent);
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface2: #162032;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: rgba(255, 255, 255, .08);
+      --primary: #ff3b3b;
+      --primary-light: #ff6b6b;
+      --primary-soft: color-mix(in srgb, #ff3b3b 18%, transparent);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+      --shadow-md: 0 12px 28px -12px rgba(0, 0, 0, .55);
+      --focus-ring: 0 0 0 3px color-mix(in srgb, #ff3b3b 25%, transparent);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.5 var(--font-body);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding: 10px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .topbar-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; }
+    .topbar-brand svg { width: 20px; height: 20px; color: var(--primary); flex-shrink: 0; }
+    .topbar-actions { display: flex; align-items: center; gap: var(--space-2); }
+    .btn-ghost {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 11px; border-radius: var(--radius-sm);
+      border: 1px solid transparent; background: transparent;
+      color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 600;
+      cursor: pointer; font-family: inherit;
+    }
+    .btn-ghost:hover { color: var(--text); background: var(--surface2); }
+    .theme-toggle {
+      width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center;
+      border-radius: var(--radius-sm); border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); cursor: pointer;
+    }
+    .theme-toggle svg { width: 17px; height: 17px; }
+    .theme-toggle .ico-sun { display: none; }
+    [data-theme="dark"] .theme-toggle .ico-sun { display: block; }
+    [data-theme="dark"] .theme-toggle .ico-moon { display: none; }
+
+    .tool-main { flex: 1; overflow-y: auto; padding: var(--space-5) var(--space-4) 40px; }
+    .calc-wrap { max-width: 980px; margin: 0 auto; }
+
+    .page-head { margin-bottom: var(--space-4); }
+    .page-head h1 { margin: 0 0 4px; font-size: clamp(22px, 4vw, 28px); letter-spacing: -.02em; line-height: 1.15; }
+    .page-head p { margin: 0; color: var(--muted); font-size: 13px; max-width: 70ch; }
+
+    .seg { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+    .seg + .seg { margin-top: var(--space-3); }
+    .seg button {
+      flex: 1 1 160px;
+      min-height: 40px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--surface);
+      color: var(--text);
+      font: 600 13px/1.3 var(--font-body);
+      cursor: pointer;
+      transition: background .15s ease, border-color .15s ease, color .15s ease;
+    }
+    .seg button:hover { border-color: color-mix(in srgb, var(--primary) 35%, var(--border)); }
+    .seg button[aria-pressed="true"] {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--on-primary);
+    }
+
+    .calc-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      gap: var(--space-4);
+      align-items: start;
+      margin-top: var(--space-4);
+    }
+    section, aside {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-bento);
+      padding: var(--space-4);
+      box-shadow: var(--shadow-sm);
+      min-width: 0;
+    }
+    aside {
+      position: sticky;
+      top: var(--space-4);
+      box-shadow: var(--shadow-md);
+    }
+    h2 { font-size: 14px; margin: 18px 0 8px; letter-spacing: -.01em; }
+    h2:first-child { margin-top: 0; }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      margin: 9px 0;
+      font-size: 13px;
+    }
+    .row > span { flex: 1; min-width: 0; }
+    input, select {
+      font: inherit;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 9px;
+      width: 124px;
+      text-align: right;
+      min-height: 36px;
+    }
+    input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+    input[type="checkbox"] { width: 18px; height: 18px; min-height: 18px; padding: 0; accent-color: var(--primary); flex-shrink: 0; }
+    input.s { width: 76px; }
+    select { text-align: left; }
+    small { color: var(--muted); font-size: 12px; line-height: 1.45; }
+    .fees-hint { display: block; margin-bottom: var(--space-2); }
+
+    .result-label { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+    #price { font-size: clamp(28px, 6vw, 36px); font-weight: 800; color: var(--primary); margin: 4px 0 12px; letter-spacing: -.03em; line-height: 1.1; overflow-wrap: anywhere; }
+    #price.bad { color: var(--danger); }
+    .out { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 13px; }
+    .out span:last-child { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
+    .total { border-top: 1px solid var(--border); font-weight: 800; font-size: 15px; margin-top: 10px; padding-top: 10px; }
+    .grp { font-weight: 700; margin-top: 12px; color: var(--text); }
+    .sub { border-left: 2px solid var(--border); padding-left: 10px; color: var(--muted); margin-bottom: 4px; }
+    .note {
+      border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--border));
+      background: color-mix(in srgb, var(--warning) 10%, transparent);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      margin: 10px 0;
+      display: block;
+      font-size: 12px;
+    }
+    .bad { color: var(--danger); }
+    .result-note { margin-top: 12px; display: block; }
+
+    @media (max-width: 860px) {
+      .calc-grid { grid-template-columns: 1fr; }
+      aside { position: static; }
+    }
+    @media (max-width: 540px) {
+      .tool-main { padding: 14px 12px 30px; }
+      section, aside { padding: 14px; }
+      .row { flex-wrap: wrap; }
+      .row > span { flex-basis: 100%; }
+      input, select { flex: 1; width: auto; min-width: 0; }
+      input.s { width: 72px; flex: 0 0 72px; }
+      input[type="checkbox"] { flex: 0 0 18px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
+    }
+    .is-embedded .topbar { display: none !important; }
+    @media print {
+      @page { size: A4; margin: 14mm; }
+      body { height: auto; overflow: visible; background: #fff !important; color: #000 !important; display: block; }
+      .topbar, .seg, .no-print { display: none !important; }
+      .tool-main { overflow: visible; padding: 0; }
+      .calc-grid { display: block; }
+      aside { position: static; box-shadow: none; margin-top: 12px; }
+      section, aside { border-color: #000; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="8" y1="11" x2="8.01" y2="11"/><line x1="12" y1="11" x2="12.01" y2="11"/><line x1="16" y1="11" x2="16.01" y2="11"/><line x1="8" y1="15" x2="8.01" y2="15"/><line x1="12" y1="15" x2="12.01" y2="15"/><line x1="16" y1="15" x2="16.01" y2="15"/></svg>
+      <span>Kalkulator Harga Jual</span>
+    </div>
+    <div class="topbar-actions">
+      <a class="btn-ghost no-print" href="../../index.html">Kembali ke Hub</a>
+      <button class="theme-toggle" id="theme-toggle" type="button" title="Ubah tema" aria-label="Ubah tema">
+        <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="tool-main">
+    <div class="calc-wrap">
+      <div class="page-head">
+        <h1>Kalkulator Harga Jual</h1>
+        <p>Hitung rekomendasi harga jual atau cek margin laba bersih untuk Tokopedia/TikTok Shop dan Shopee. Semua perhitungan berjalan di browser.</p>
+      </div>
+
+      <div class="seg no-print" role="group" aria-label="Pilih platform">
+        <button type="button" id="bTp" aria-pressed="true">Tokopedia / TikTok Shop</button>
+        <button type="button" id="bSp" aria-pressed="false">Shopee</button>
+      </div>
+
+      <div class="calc-grid">
+        <section>
+          <div class="seg" role="group" aria-label="Mode perhitungan">
+            <button type="button" id="mSrp" aria-pressed="true">Cari harga jual</button>
+            <button type="button" id="mMar" aria-pressed="false">Cek margin laba</button>
+          </div>
+
+          <h2>Produk</h2>
+          <label class="row"><span>Harga pokok (HPP), Rp</span><input id="hpp" type="number" min="0" inputmode="numeric"></label>
+          <label class="row" id="rowPrice"><span>Harga jual, Rp</span><input id="sell" type="number" min="0" inputmode="numeric"></label>
+          <label class="row" id="rowTarget"><span>Target keuntungan</span><select id="tType" aria-label="Satuan target keuntungan"><option value="rp">Rp</option><option value="pct">%</option></select><input id="target" type="text" inputmode="numeric" aria-label="Nilai target keuntungan"></label>
+
+          <h2>Operasional</h2>
+          <label class="row"><span>Biaya operasional, % dari harga</span><input id="opPct" type="text" inputmode="decimal"></label>
+          <label class="row"><span>Biaya operasional tetap, Rp per pesanan</span><input id="opRp" type="number" min="0" inputmode="numeric"></label>
+
+          <h2>Biaya platform dan program</h2>
+          <small class="fees-hint">Centang biaya yang berlaku. Persen bisa diubah; “maks” 0 berarti tanpa batas.</small>
+          <div id="fees"></div>
+        </section>
+
+        <aside aria-live="polite">
+          <div id="label"></div>
+          <p id="price"></p>
+          <div id="summary"></div>
+          <div id="detail"></div>
+          <small class="result-note">Hasil berupa estimasi. Cocokkan tarif dengan Seller Center, karena tarif berbeda per kategori dan bisa berubah.</small>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    document.body.classList.toggle('is-embedded', window.self !== window.top);
+    (function () {
+      var root = document.documentElement;
+      var isEmbedded = window.self !== window.top;
+      function apply(t) { root.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light'); }
+      function cur() { return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
+      if (isEmbedded) {
+        window.addEventListener('message', function (e) {
+          if (e.data && e.data.type === 'SET_THEME' && (e.data.theme === 'dark' || e.data.theme === 'light')) apply(e.data.theme);
+        });
+        window.parent.postMessage({ type: 'request-theme' }, '*');
+      } else {
+        apply(localStorage.getItem('reynahub-theme') === 'dark' ? 'dark' : 'light');
+      }
+      var btn = document.getElementById('theme-toggle');
+      if (btn) btn.addEventListener('click', function () {
+        var n = cur() === 'dark' ? 'light' : 'dark';
+        apply(n);
+        if (isEmbedded) window.parent.postMessage({ type: 'THEME_CHANGED', theme: n }, '*');
+        else localStorage.setItem('reynahub-theme', n);
+      });
+    })();
+  </script>
+
+  <script>
+    // [nama, persen, maks Rp, aktif, bersyarat]
+    const F = {
+      tp: [['Komisi kategori', 6.97, 0, 1], ['Komisi dinamis', 4, 0, 1], ['Biaya layanan Mall', 1.8, 0, 1], ['Voucher Xtra', 3.5, 20000, 1], ['Program pemasaran lainnya', 0, 0, 0], ['Komisi afiliasi', 10, 0, 1]],
+      sp: [['Biaya administrasi', 8.25, 0, 1], ['Biaya pembayaran Mall', 0, 0, 0], ['Gratis Ongkir XTRA', 9.5, 60000, 1], ['Promo XTRA', 4.5, 0, 1], ['SPayLater XTRA (3 bulan)', 2.5, 0, 1, 1], ['AMS / afiliasi (+PPN 11%)', 9, 0, 1, 1], ['Live XTRA', 2, 0, 1, 1], ['Video XTRA', 2, 0, 0, 1], ['Pre-Order', 3, 0, 0], ['Asuransi pengiriman', 0.5, 0, 0]]
+    };
+    const V = {
+      tp: { hpp: 60000, sell: 291154, target: 45000, tType: 'rp', opPct: 31, opRp: 0, roi: 15 },
+      sp: { hpp: 350000, sell: 650000, target: 100000, tType: 'rp', opPct: 0, opRp: 0, proc: 1250, roi: 0 }
+    };
+    const ids = ['hpp', 'sell', 'target', 'tType', 'opPct', 'opRp'];
+    let p = 'tp', mode = 'srp';
+    const $ = id => document.getElementById(id);
+    const rp = n => (n < 0 ? '-' : '') + 'Rp' + Math.abs(Math.round(n)).toLocaleString('id-ID');
+    const num = v => Math.max(0, parseFloat(String(v).replace(',', '.')) || 0);
+    const G = {
+      tp: [['Biaya operasional', ['Harga Pokok Penjualan (HPP)', 'Biaya operasional']], ['Komisi platform', ['Biaya layanan Mall', 'Komisi dinamis', 'Komisi kategori']], ['Program pemasaran', ['Program pemasaran lainnya', 'Voucher Xtra']], ['Biaya lainnya', ['Belanja iklan', 'Komisi afiliasi']]],
+      sp: [['Biaya operasional', ['Harga Pokok Penjualan (HPP)', 'Biaya operasional']], ['Biaya platform', ['Biaya administrasi', 'Biaya pembayaran Mall', 'Biaya proses pesanan']], ['Program opsional', ['Gratis Ongkir XTRA', 'Promo XTRA', 'SPayLater XTRA (3 bulan)', 'Pre-Order', 'Asuransi pengiriman']], ['Biaya lainnya', ['Belanja iklan', 'AMS / afiliasi (+PPN 11%)', 'Live XTRA', 'Video XTRA']]]
+    };
+
+    function costs(price, withCond) {
+      const v = V[p], list = [['Harga Pokok Penjualan (HPP)', num(v.hpp)]];
+      F[p].forEach(f => {
+        if (!f[3] || (!withCond && f[4])) return;
+        let c = price * f[1] / 100 * (f[0].startsWith('AMS') ? 1.11 : 1);
+        if (f[2] > 0) c = Math.min(c, f[2]);
+        list.push([f[0], c]);
+      });
+      if (p === 'sp') list.push(['Biaya proses pesanan', num(v.proc)]);
+      if (num(v.roi) > 0) list.push(['Belanja iklan', price / num(v.roi)]);
+      list.push(['Biaya operasional', price * num(v.opPct) / 100 + num(v.opRp)]);
+      return list;
+    }
+    const sum = l => l.reduce((a, x) => a + x[1], 0);
+    const profit = (price, c) => price - sum(costs(price, c));
+
+    function solve() {
+      const v = V[p];
+      const gap = x => profit(x, true) - (v.tType === 'pct' ? x * num(v.target) / 100 : num(v.target));
+      let lo = 0, hi = 1e11;
+      if (gap(hi) < 0) return null;
+      for (let i = 0; i < 80; i++) { const m = (lo + hi) / 2; gap(m) < 0 ? lo = m : hi = m; }
+      return Math.round(hi);
+    }
+    const line = (a, b, cls = '') => `<div class="out ${cls}"><span>${a}</span><span>${b}</span></div>`;
+
+    function calc() {
+      const price = mode === 'srp' ? solve() : num(V[p].sell);
+      $('label').textContent = mode === 'srp' ? 'Rekomendasi harga jual' : 'Keuntungan bersih';
+      $('label').className = 'result-label';
+      if (price === null) {
+        $('price').textContent = 'Tidak tercapai';
+        $('price').className = 'bad';
+        $('summary').innerHTML = '<div class="bad">Total persentase biaya dan target sudah 100% atau lebih. Turunkan target atau biaya.</div>';
+        $('detail').innerHTML = ''; return;
+      }
+      const list = costs(price, true), total = sum(list), laba = price - total;
+      const pct = x => price ? (x / price * 100).toFixed(2).replace('.', ',') + '%' : '0%';
+      $('label').textContent = mode === 'srp' ? 'Rekomendasi harga jual' : 'Keuntungan bersih';
+      $('price').textContent = rp(mode === 'srp' ? price : laba);
+      $('price').className = laba < 0 ? 'bad' : '';
+      let s = line('Harga jual', rp(price)) + line('Keuntungan bersih', rp(laba), laba < 0 ? 'bad' : '') + line('Margin laba', pct(laba));
+      if (p === 'sp') {
+        const base = profit(price, false);
+        s += line('Laba tanpa biaya bersyarat', rp(base)) + '<small>Biaya bersyarat: SPayLater, AMS, Live, dan Video. Harga rekomendasi sudah memperhitungkan yang dicentang.</small>';
+      }
+      $('summary').innerHTML = s;
+      const val = Object.fromEntries(list);
+      $('detail').innerHTML = line('Total biaya', rp(total), 'total') + G[p].map(([title, names]) => {
+        const t = names.reduce((a, n) => a + (val[n] || 0), 0);
+        return line(`${title} (${total ? (t / total * 100).toFixed(2).replace('.', ',') : '0,00'}%)`, rp(t), 'grp') + '<div class="sub">' + names.map(n => line(n, rp(val[n] || 0))).join('') + '</div>';
+      }).join('');
+    }
+
+    const fmt = s => String(s).replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const money = t => ['hpp', 'sell', 'opRp'].includes(t.id) || (t.id === 'target' && V[p].tType === 'rp') || t.dataset.v === 'proc' || t.dataset.k === '2';
+
+    function draw() {
+      const v = V[p];
+      document.body.className = p + (window.self !== window.top ? ' is-embedded' : '');
+      ids.forEach(i => { $(i).value = v[i]; });
+      [['bTp', p === 'tp'], ['bSp', p === 'sp'], ['mSrp', mode === 'srp'], ['mMar', mode === 'mar']].forEach(([i, on]) => $(i).setAttribute('aria-pressed', on ? 'true' : 'false'));
+      $('rowPrice').style.display = mode === 'mar' ? '' : 'none';
+      $('rowTarget').style.display = mode === 'srp' ? '' : 'none';
+      $('fees').innerHTML = (p === 'sp' ? '<p class="note"><b>Catatan:</b> Biaya administrasi Shopee berbeda tiap kategori produk. Angka awal 8,25% diambil dari contoh kategori Sepeda Motor &gt; Aksesoris Sepeda Motor (penjual Star+). Cek tarif kategorimu di Seller Center, lalu ubah persennya di bawah.</p>' : '') + F[p].map((f, i) => `<div class="row"><input type="checkbox" aria-label="Aktifkan ${f[0]}" data-i="${i}" data-k="3" ${f[3] ? 'checked' : ''}><span>${f[0]}</span><input class="s" type="text" inputmode="decimal" aria-label="Persen ${f[0]}" data-i="${i}" data-k="1" value="${String(f[1]).replace('.', ',')}">%<small>maks</small><input class="s" type="number" min="0" aria-label="Maksimum ${f[0]}" data-i="${i}" data-k="2" value="${f[2]}"></div>`).join('')
+        + (p === 'sp' ? `<label class="row"><span>Biaya proses pesanan, Rp</span><input type="number" min="0" data-v="proc" value="${v.proc}"></label>` : '')
+        + `<label class="row"><span>ROI iklan (0 = tanpa iklan)</span><input type="text" inputmode="decimal" data-v="roi" value="${String(v.roi).replace('.', ',')}"></label>`;
+      $('target').inputMode = v.tType === 'rp' ? 'numeric' : 'decimal';
+      document.querySelectorAll('section input').forEach(t => {
+        if (money(t)) { t.type = 'text'; t.inputMode = 'numeric'; t.value = fmt(t.value); }
+      });
+      calc();
+    }
+
+    document.querySelector('section').addEventListener('input', e => {
+      const t = e.target, d = t.dataset;
+      let val = t.value;
+      if (money(t)) {
+        const caret = typeof t.selectionStart === 'number' ? t.selectionStart : String(val).length;
+        const digits = String(val).slice(0, caret).replace(/\D/g, '').length;
+        val = String(val).replace(/\D/g, '');
+        t.value = fmt(val);
+        let pos = 0, n = 0;
+        while (pos < t.value.length && n < digits) if (t.value[pos++] !== '.') n++;
+        if (typeof t.setSelectionRange === 'function') t.setSelectionRange(pos, pos);
+      }
+      if (d.i) F[p][d.i][d.k] = t.type === 'checkbox' ? t.checked : num(t.value);
+      else V[p][d.v || t.id] = t.value;
+      if (t.id === 'tType') { V[p].target = ''; draw(); } else calc();
+    });
+    $('bTp').onclick = () => { p = 'tp'; draw(); };
+    $('bSp').onclick = () => { p = 'sp'; draw(); };
+    $('mSrp').onclick = () => { mode = 'srp'; draw(); };
+    $('mMar').onclick = () => { mode = 'mar'; draw(); };
+    draw();
+  </script>
+</body>
+</html>

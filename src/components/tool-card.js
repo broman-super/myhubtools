@@ -24,6 +24,13 @@ var ToolCard = {
       desc: 'Analisis penjualan TikTok & Shopee: alur pesanan, produk, laba & HPP, COD/retur, pengiriman, wilayah, kanal, laporan.',
       search: 'nwb analytics analisis penjualan marketplace tiktok shopee alur pesanan funnel produk laba hpp cod retur pengiriman wilayah kanal kreator laporan'
     },
+    {
+      group: 'analitik',
+      hash: '#utilities/kalkulator-harga-jual',
+      title: 'Kalkulator Harga Jual',
+      desc: 'Hitung rekomendasi harga jual atau cek margin laba marketplace Tokopedia/TikTok Shop dan Shopee.',
+      search: 'kalkulator harga jual margin laba hpp marketplace tokopedia tiktok shopee biaya admin komisi iklan roi'
+    },
     // Operasional & Logistik
     {
       group: 'operasional',

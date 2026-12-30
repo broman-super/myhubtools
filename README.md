@@ -31,6 +31,7 @@ index.html          SPA Shell (landing + workspace + sidebar + iframe router)
   │   ├── resi-generator/Index.html   Resi Generator
   │   ├── panduan-pengoperasian/panduan-pengoperasian.html  Panduan Pengoperasian webtools
   │   ├── meta-insight/meta-insight-dashboard.html  Meta Insight Dashboard
+  │   ├── kalkulator-harga-jual/index.html  Kalkulator Harga Jual marketplace
   │   ├── faktur-penjualan/Index.html Faktur Penjualan (Supabase)
   │   └── Project_develop/dist/index.html  RND Roadmap Tracker (lab React/Vite)
   ├── dak/form-dak.html              Form Pengajuan DAK
@@ -140,6 +141,11 @@ Dashboard analitik penjualan dengan chart interaktif, import Excel, target & exp
 
 #### Meta Insight Dashboard (`Productive/meta-insight/meta-insight-dashboard.html`)
 Analisis konten Meta (Facebook/Instagram) dari CSV export: KPI, temuan otomatis, grafik views/reach, rata-rata per tipe & jam tayang, komposisi interaksi, tabel semua postingan. Data diproses di browser; CSV terakhir disimpan di `localStorage` (`reynahub-meta-insight-csv-v1`) untuk tombol **Muat ulang data terakhir**.
+
+---
+
+#### Kalkulator Harga Jual (`Productive/kalkulator-harga-jual/index.html`)
+Kalkulator harga jual marketplace untuk **Tokopedia/TikTok Shop** dan **Shopee**: mode cari harga jual rekomendasi (HPP + target keuntungan) atau cek margin laba, dengan biaya komisi/admin, program opsional, biaya operasional, dan ROI iklan. Tanpa backend — semua dihitung di browser.
 
 ---
 

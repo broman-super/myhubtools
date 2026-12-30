@@ -57,6 +57,7 @@ class ReynaHubRouter {
       '#utilities/retur': 'Productive/retur-track/retur-track.html',
       '#utilities/merger': 'Productive/pdf-merger/PDFM_V2.html',
       '#utilities/faktur': 'Productive/faktur-penjualan/Index.html',
+      '#utilities/kalkulator-harga-jual': 'Productive/kalkulator-harga-jual/index.html',
       '#doc/dak': 'dak/form-dak.html',
       '#external/resi': 'Productive/resi-generator/Index.html'
     };
