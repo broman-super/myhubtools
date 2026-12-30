@@ -425,8 +425,10 @@
         while (pos < t.value.length && n < digits) if (t.value[pos++] !== '.') n++;
         if (typeof t.setSelectionRange === 'function') t.setSelectionRange(pos, pos);
       }
-      if (d.i) F[p][d.i][d.k] = t.type === 'checkbox' ? t.checked : num(t.value);
-      else V[p][d.v || t.id] = t.value;
+      // Simpan nilai mentah (`val`), bukan t.value yang sudah diformat ribuan:
+      // parseFloat("60.000") = 60, bukan 60000.
+      if (d.i) F[p][d.i][d.k] = t.type === 'checkbox' ? t.checked : num(val);
+      else V[p][d.v || t.id] = val;
       if (t.id === 'tType') { V[p].target = ''; draw(); } else calc();
     });
     $('bTp').onclick = () => { p = 'tp'; draw(); };

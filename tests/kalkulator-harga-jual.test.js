@@ -9,6 +9,7 @@ const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1
 const src = scripts.find(s => s.includes('const F ='));
 if (!src) { console.error('FAIL: blok script kalkulator tidak ditemukan'); process.exit(1); }
 
+let inputHandler = null;
 function el(id) {
   return {
     id, value: '', textContent: '', innerHTML: '', className: '', inputMode: '',
@@ -21,12 +22,12 @@ const els = {};
   .forEach(id => { els[id] = el(id); });
 const documentStub = {
   getElementById(id) { return els[id] || (els[id] = el(id)); },
-  querySelector() { return { addEventListener() {} }; },
+  querySelector() { return { addEventListener(evt, fn) { if (evt === 'input') inputHandler = fn; } }; },
   querySelectorAll() { return []; },
   body: { className: '' }
 };
 const windowStub = { self: 1, top: 1 };
-const api = new Function('document', 'window', src + '\nreturn { F, V, costs, profit, solve, setP(x) { p = x; } };')(documentStub, windowStub);
+const api = new Function('document', 'window', src + '\nreturn { F, V, num, costs, profit, solve, setP(x) { p = x; } };')(documentStub, windowStub);
 
 let pass = 0, fail = 0;
 function eq(actual, expected, label) {
@@ -71,6 +72,32 @@ near(api.profit(pricePct, true), pricePct * 0.10, 2, 'laba ≈ 10% dari harga ju
 api.V.tp.tType = 'rp';
 api.V.tp.opPct = 100;
 eq(api.solve(), null, 'target tidak tercapai saat biaya operasional 100%');
+
+// 5. Regresi input terformat: ketik "60.000" di HPP harus tersimpan 60000, bukan 60.
+api.setP('tp');
+api.V.tp.opPct = 31;
+api.V.tp.tType = 'rp';
+const hppInput = els.hpp;
+hppInput.value = '60.000';
+hppInput.dataset = {};
+inputHandler({ target: hppInput });
+eq(api.num(api.V.tp.hpp), 60000, 'input HPP terformat ribuan tersimpan 60000 (bukan 60)');
+// Mode Cek margin laba: harga jual 650.000, HPP 350.000, tanpa biaya lain -> laba 300.000.
+api.setP('sp');
+Object.assign(api.V.sp, { hpp: '350000', sell: '650000', opPct: '0', opRp: '0', proc: '0', roi: '0' });
+api.F.sp.forEach(f => { if (f[0] !== 'Biaya proses pesanan') f[3] = 0; });
+api.V.sp.proc = '0';
+near(api.profit(api.num(api.V.sp.sell), true), 300000, 100, 'Cek margin laba: 650.000 - HPP 350.000 = 300.000');
+const sellInput = els.sell;
+sellInput.value = '650.000';
+sellInput.dataset = {};
+inputHandler({ target: sellInput });
+eq(api.num(api.V.sp.sell), 650000, 'input harga jual terformat ribuan tersimpan 650000');
+const feeMaxInput = els.feesMax || (els.feesMax = el('feesMax'));
+feeMaxInput.value = '20.000';
+feeMaxInput.dataset = { i: '0', k: '2' };
+inputHandler({ target: feeMaxInput });
+eq(api.F.sp[0][2], 20000, 'input maksimum biaya terformat tersimpan 20000');
 
 console.log((fail === 0 ? 'PASS' : 'FAIL') + ' kalkulator-harga-jual: ' + pass + ' pass, ' + fail + ' fail');
 if (fail) process.exit(1);
