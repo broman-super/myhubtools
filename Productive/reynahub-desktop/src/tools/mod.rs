@@ -1,3 +1,4 @@
+pub mod activity;
 pub mod dak;
 pub mod faktur;
 pub mod latch;
@@ -7,6 +8,7 @@ pub mod panduan;
 pub mod resi;
 pub mod retur;
 pub mod rnd;
+pub mod sppd;
 
 use dioxus::prelude::*;
 
@@ -204,6 +206,8 @@ impl ToolId {
                 | ToolId::ReturTracker
                 | ToolId::PendataanPaket
                 | ToolId::RndRoadmap
+                | ToolId::Sppd
+                | ToolId::ActivityTracker
         )
     }
 }
@@ -240,6 +244,8 @@ pub fn render(tool: ToolId) -> Element {
         ToolId::ReturTracker => rsx! { retur::Retur {} },
         ToolId::PendataanPaket => rsx! { outbound::Outbound {} },
         ToolId::RndRoadmap => rsx! { rnd::Rnd {} },
+        ToolId::Sppd => rsx! { sppd::SppdToolbox {} },
+        ToolId::ActivityTracker => rsx! { activity::Activity {} },
         other => rsx! { Placeholder { tool: other } },
     }
 }
@@ -283,13 +289,13 @@ mod tests {
     }
 
     #[test]
-    fn implemented_tools_include_wave_one_one_b_and_two_a() {
+    fn implemented_tools_include_waves_one_to_two_b() {
         let done: Vec<ToolId> = TOOLS
             .iter()
             .filter(|t| t.id.is_implemented())
             .map(|t| t.id)
             .collect();
-        assert_eq!(done.len(), 9);
+        assert_eq!(done.len(), 11);
         assert!(done.contains(&ToolId::Panduan));
         assert!(done.contains(&ToolId::MetaInsight));
         assert!(done.contains(&ToolId::Latch));
@@ -299,5 +305,7 @@ mod tests {
         assert!(done.contains(&ToolId::ReturTracker));
         assert!(done.contains(&ToolId::PendataanPaket));
         assert!(done.contains(&ToolId::RndRoadmap));
+        assert!(done.contains(&ToolId::Sppd));
+        assert!(done.contains(&ToolId::ActivityTracker));
     }
 }

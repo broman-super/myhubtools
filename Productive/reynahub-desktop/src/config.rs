@@ -7,3 +7,5 @@ pub const GAS_URL: &str = "https://script.google.com/macros/s/AKfycbwIz-CDpL3Fnt
 pub const WRITE_TOKEN: &str = "f71777528484496aa4dc15b12fdfca88";
 // Bridge GAS khusus Pendataan Paket (outbound-track.html SCRIPT_URL); payung tulis service_role.
 pub const OUTBOUND_GAS_URL: &str = "https://script.google.com/macros/s/AKfycbwlD6rjMl_oONgJyo4hSPZgvKuJeEU8WtTM_p4AEn1aWtKy101S2_OH7oM8FzMD_8qy/exec";
+// Web App GAS Activity Tracker, disalin dari Productive/activity-tracker/assets/config.js.
+pub const ACTIVITY_GAS_URL: &str = "https://script.google.com/macros/s/AKfycbwNPC8SwiV_K1kAca9R5CCfTeQr8RlMNQn6elLoRQfC11xIkYHiPE_BaUtFYSO5VzIVvQ/exec";

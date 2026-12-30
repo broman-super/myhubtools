@@ -4,7 +4,7 @@ Aplikasi desktop Windows untuk seluruh ReynaHub: satu hub dengan 15 tool (sideba
 kartu beranda + pencarian) yang dibangun bertahap. Web `Productive/Project_develop` tetap
 React/Vite dan tidak diubah; data/endpoint tetap sama.
 
-## Status tool (Gelombang 1a + 1b + 2a)
+## Status tool (Gelombang 1a + 1b + 2a + 2b)
 
 | Tool | Grup | Status |
 |---|---|---|
@@ -19,10 +19,10 @@ React/Vite dan tidak diubah; data/endpoint tetap sama.
 | RND Roadmap Tracker | Tim | Selesai (dashboard, detail milestone/checklist, timeline, CRUD proyek, auto-save GAS) |
 | Analytic Dashboard | Analitik | Belum (gelombang berikutnya) |
 | NWB Analytics | Analitik | Belum (gelombang berikutnya) |
-| SPPD Toolbox | Dokumen | Belum (gelombang berikutnya) |
+| SPPD Toolbox | Dokumen | Selesai (lokal `sppd.json`: event, SPPD, budget, pengeluaran, transport read-only, checklist, ekspor ringkasan HTML; tanpa sinkron cloud) |
 | PDFM Merger | Dokumen | Belum (gelombang berikutnya) |
 | TaskSpace | Tim | Belum (gelombang berikutnya) |
-| Activity Tracker | Tim | Belum (gelombang berikutnya) |
+| Activity Tracker | Tim | Selesai (login GAS, input aktivitas, riwayat + koreksi/hapus, ringkasan; tanpa AI Auditor/Gemini) |
 
 Tool yang belum selesai menampilkan panel "Tool ini belum diimplementasikan di gelombang ini."
 
@@ -222,18 +222,88 @@ tips, dan catatan desain. Tanpa backend.
   aplikasi ditutup sebelum antrean selesai, perubahan yang belum terkirim tidak dipulihkan.
   Tema gelap/terang memakai toggle shell hub, bukan hotkey `d` milik standalone.
 
+## Tools gelombang 2b
+
+### Activity Tracker
+- Endpoint GAS Activity Tracker sama dengan web `Productive/activity-tracker/assets/config.js`
+  (`ACTIVITY_GAS_URL` di `src/config.rs`; berbeda dari `GAS_URL` bersama), kontrak
+  `POST text/plain;charset=utf-8` berisi JSON `{ action, ... }` dengan redirect diikuti dan
+  timeout 30 detik.
+- Layar login: username (dengan saran daftar karyawan dari `getUsersList`, tetap bisa diketik
+  manual bila daftar gagal dimuat) + password; verifikasi lewat `checkLogin`. Sesi hanya di
+  memori (hilang saat keluar/aplikasi ditutup); password tidak disimpan ke disk, tidak dicatat,
+  dan dikosongkan dari form setelah percobaan login. Tombol Keluar tersedia di header.
+- Form input mengikuti field web: tanggal (WIB, wajib, tidak boleh masa depan, maksimal 30 hari
+  ke belakang), bidang/divisi (`Manajemen`, `Sales/CS`, `Marketing/Kreatif`, `Operasional`,
+  `Keuangan/Admin`, `R&D`, dengan keterangan di bawah pilihan), tipe (`Utama (Core)`,
+  `Rutin (Support)`, `Ad-hoc (Mendadak)`, `Luar Divisi (Cross)`), beban (`Ringan`, `Sedang`,
+  `Tinggi`), deskripsi, mulai/selesai (`HH:MM`, selesai harus lebih lambat), output. Payload
+  `submitActivity` sama dengan web (`data.name`, `tanggal`, `kategori`, `tipe`, `beban`,
+  `deskripsi`, `mulai`, `selesai`, `output`).
+- Riwayat memakai `getUserActivities` per rentang tanggal (default hari ini) dengan state
+  memuat/gagal + Coba lagi, menampilkan durasi (`HH:MM - HH:MM`), output, serta koreksi
+  (`editActivity`) dan hapus (`deleteActivity`) dengan konfirmasi di dalam aplikasi. Ringkasan
+  lokal menghitung jumlah aktivitas, total durasi, dan kategori terbanyak dari data riwayat.
+- Simplifikasi jujur: **tanpa AI Auditor/Gemini** (tidak ada input API key), tanpa tab SPV
+  (beban kerja/audit), tanpa template aktivitas, salin dari kemarin, pengingat harian, ekspor
+  CSV, `getDayDuration` server, atau deteksi overlap lintas user. Daftar pengguna hanya saran;
+  nama pengguna tetap dikirim apa adanya ke `checkLogin`.
+
+### SPPD Toolbox
+- Penyimpanan **lokal saja**: `%APPDATA%\ReynaHub\sppd.json` (bukan GAS/Supabase; tidak ada
+  sinkron cloud atau upload bukti Drive). Struktur JSON mengikuti store web
+  `sppd_toolbox_db_v2` / hasil "Backup ke File": kunci `events`, `sppd`, `transports`,
+  `products`, `eventProducts`, `sales`, `expenses`, `milestones`, `kasAdj`, `danaCair`,
+  `prepItems`, `checklistTemplates`, `checklistItems`, `itemCats`, `itemTemplates`, `settings`.
+  Tabel yang belum diedit desktop (`transports`, `products`, `eventProducts`, `sales`,
+  `milestones`, `kasAdj`, `danaCair`, `prepItems`, `itemCats`, `itemTemplates`, `settings`,
+  field asing seperti `sppdWizard`) dipertahankan apa adanya saat round-trip. File rusak tidak
+  ditimpa: tampil pesan error dan tombol Muat ulang. Template checklist bawaan 24 item sama
+  dengan `builtinChecklist()` web, dan item checklist dilengkapi otomatis per event seperti
+  `load()` web.
+- Daftar event: buat/edit/hapus event (nama, kota/lokasi, jenis tugas, peran PIC, tanggal
+  berangkat/mulai, tanggal pulang/selesai, status Draft/Diajukan/Berjalan/Disetujui/Selesai/
+  Dibatalkan, catatan). Hapus event ikut menghapus data turunannya seperti `deleteEvent` web.
+  Kartu event menampilkan status, checklist selesai/total, total pengeluaran, dan saldo.
+- Detail event: header + ekspor **Ringkasan HTML** (semua teks pengguna di-escape) lewat
+  `core::print::print_html` ke `%APPDATA%\ReynaHub\print\Ringkasan-SPPD-*.html` lalu dibuka di
+  browser. Ringkasan: identitas event & SPPD, kartu Dana Awal/Alokasi Budget/Penjualan/
+  Penyesuaian Kas/Transport/Pengeluaran/Saldo, rincian budget, transport, pengeluaran, dan
+  checklist. Saldo mengikuti rumus web: `danaAwal + penjualan + kasAdj - transport -
+  pengeluaran` (penjualan/kasAdj dibaca dari data web yang dipertahankan).
+- SPPD & Perjalanan: No. Surat SPPD, status SPPD (Draft/Diajukan/Disetujui/Selesai), Dana Awal.
+  Rincian Alokasi Budget: tambah/hapus baris komponen `BUDGET_POS` (8 komponen), alokasi, dan
+  wallet (`Bank`, `QRIS`, `Kas`, `E-Money`; komponen `E-Money` otomatis ke wallet E-Money).
+  Transport hanya ringkasan read-only (dari `transports` yang ada; tanggal, leg, rute, mode,
+  biaya) dan ikut dijumlahkan ke total/saldo.
+- Pengeluaran: tambah/edit/hapus (kategori `Penginapan`, `Konsumsi`, `Operasional`, `Uang Saku`,
+  `Kas Kecil`, `BBM & Tol`, `Lainnya`; tanggal; deskripsi; jumlah; wallet) dengan validasi
+  jumlah > 0 dan tanggal valid; field `buktiDriveId`/`buktiLink` dipertahankan saat edit tapi
+  belum ada unggah bukti. Total manual dan total gabungan transport otomatis.
+- Checklist: centang/batal per event (status `todo`/`selesai` + `updatedAt`), tambah item,
+  ubah nama, dan hapus item. Mengikuti model web, nama item adalah `checklistTemplates`
+  bersama semua event dan status disimpan di `checklistItems` per event; menambah item membuat
+  template baru + item untuk semua event, mengubah nama mengubah template bersama, dan
+  menghapus item menghapus template + seluruh item terkait (dijelaskan di dialog konfirmasi).
+- Simplifikasi jujur: tanpa sinkron GAS/Supabase, tanpa form Master Produk/penjualan/produk
+  dibawa/item persiapan/milestone/penyesuaian kas/dana cair (data tersebut tetap dibawa di JSON
+  bila berasal dari web), tanpa form transport baru, tanpa wizard 6 langkah SPPD atau cetak form
+  resmi "Pengajuan Biaya Perjalanan Dinas", tanpa unggah bukti foto/Drive, dan tanpa rekap
+  global lintas event selain ringkasan per event.
+
 ## Catatan token & kredensial
 
 `src/config.rs` menyalin nilai publik dari `Productive/Project_develop/src/config.js` dan
 `src/supabase.js`: URL project Supabase, anon key (publik, read-only untuk tabel lain; LATCH
 dan Retur Tracker memakai RLS-nya sendiri), URL GAS bersama, URL bridge GAS khusus Pendataan
-Paket (`OUTBOUND_GAS_URL`), dan token tulis bersama tim. Token bersama ini tertanam di klien
+Paket (`OUTBOUND_GAS_URL`), URL Web App GAS Activity Tracker (`ACTIVITY_GAS_URL`, dari
+`assets/config.js` Activity Tracker), dan token tulis bersama tim. Token bersama ini tertanam di klien
 web publik dan bukan rahasia keamanan; risikonya setara tool web. Jangan menambah secret baru
 atau menganggap token ini kontrol akses.
 
 ## Non-goal gelombang ini
 
-Tool selain 9 di atas, upload foto/Storage, riwayat faktur cloud, upload logo/lampiran,
+Tool selain 11 di atas, sinkron cloud SPPD Toolbox, AI Auditor Activity Tracker, upload foto/Storage, riwayat faktur cloud, upload logo/lampiran,
 template, share link publik, notifikasi OS, multi-window, auto-update, konversi Office, dan
 cetak PDF native (tool yang butuh cetak memakai `core::print::print_html` untuk ekspor HTML
 lalu buka di browser default).

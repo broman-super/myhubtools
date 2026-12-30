@@ -2720,3 +2720,265 @@ textarea:focus-visible,
 .rnd-body {
   min-width: 0;
 }
+
+/* ---------- Activity Tracker & SPPD Toolbox di hub ---------- */
+.activity-login {
+  max-width: 460px;
+  margin: 24px auto;
+  gap: 12px;
+}
+
+.activity-title {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.activity-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.activity-name {
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.activity-summary-text {
+  font-size: 18px;
+}
+
+.activity-filter {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  align-items: end;
+}
+
+@media (max-width: 620px) {
+  .activity-filter {
+    grid-template-columns: 1fr;
+  }
+}
+
+.activity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.activity-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.activity-item-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.activity-date {
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-durasi {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.activity-desc {
+  margin: 0;
+  font-size: 13px;
+}
+
+.sppd-event-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+}
+
+.sppd-event-card {
+  gap: 8px;
+}
+
+.sppd-event-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sppd-event-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.sppd-event-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.sppd-event-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.sppd-event-title {
+  margin: 2px 0 4px;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.sppd-sum-value {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sppd-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sppd-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.sppd-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sppd-row-main .m-note {
+  margin: 0;
+}
+
+.sppd-row-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.sppd-row-side {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.sppd-amount {
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.sppd-date {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.sppd-add-box {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sppd-add-box .m-note {
+  margin: 0;
+}
+
+.sppd-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sppd-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.sppd-check-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sppd-check {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  flex-shrink: 0;
+}
+
+.sppd-check-name {
+  font-size: 13px;
+}
+
+.sppd-check-name.done {
+  color: var(--muted-foreground);
+  text-decoration: line-through;
+}
+
+.sppd-check-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+}
+
+.sppd-table {
+  white-space: normal;
+}
+
+.sppd-table td,
+.sppd-table th {
+  text-align: left;
+}
+
+.sppd-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
