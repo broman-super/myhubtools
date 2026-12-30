@@ -31,6 +31,7 @@ index.html          SPA Shell (landing + workspace + sidebar + iframe router)
   │   ├── resi-generator/Index.html   Resi Generator
   │   ├── panduan-pengoperasian/panduan-pengoperasian.html  Panduan Pengoperasian webtools
   │   ├── meta-insight/meta-insight-dashboard.html  Meta Insight Dashboard
+  │   ├── host-live/index.html        Host Live Dashboard (laporan live TikTok & Shopee, Supabase)
   │   ├── kalkulator-harga-jual/index.html  Kalkulator Harga Jual marketplace
   │   ├── faktur-penjualan/Index.html Faktur Penjualan (Supabase)
   │   └── Project_develop/dist/index.html  RND Roadmap Tracker (lab React/Vite)
@@ -146,6 +147,13 @@ Analisis konten Meta (Facebook/Instagram) dari CSV export: KPI, temuan otomatis,
 
 #### Kalkulator Harga Jual (`Productive/kalkulator-harga-jual/index.html`)
 Kalkulator harga jual marketplace untuk **Tokopedia/TikTok Shop** dan **Shopee**: mode cari harga jual rekomendasi (HPP + target keuntungan) atau cek margin laba, dengan biaya komisi/admin, program opsional, biaya operasional, dan ROI iklan. Tanpa backend — semua dihitung di browser.
+
+---
+
+#### Host Live Dashboard (`Productive/host-live/index.html`)
+Laporan sesi live Supersub untuk host Chika dan Allyssa di TikTok dan Shopee: ringkasan dashboard (KPI, tren penjualan, per platform, performa host, interaksi), riwayat dengan filter, wizard 5 langkah, draf otomatis, edit, detail, ekspor CSV, cetak/PDF, dan data contoh sintetis yang terpisah dari data asli.
+
+**Backend:** Supabase project UNITOOLS — tabel `public.hl_reports` (RLS aktif; baca/tulis memakai anon key + header `x-write-token` kunci tim ReynaHub; tanpa policy delete). Skema di `Productive/host-live/supabase/schema.sql`. Draf form tetap di `localStorage` (`reynahub.hostlive.draft.v1`); laporan tidak lagi disimpan di localStorage.
 
 ---
 

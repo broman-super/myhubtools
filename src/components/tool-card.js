@@ -31,6 +31,13 @@ var ToolCard = {
       desc: 'Hitung rekomendasi harga jual atau cek margin laba marketplace Tokopedia/TikTok Shop dan Shopee.',
       search: 'kalkulator harga jual margin laba hpp marketplace tokopedia tiktok shopee biaya admin komisi iklan roi'
     },
+    {
+      group: 'analitik',
+      hash: '#productive/host-live',
+      title: 'Host Live Dashboard',
+      desc: 'Laporan sesi live TikTok dan Shopee: ringkasan performa host, riwayat laporan, dan kendala.',
+      search: 'host live laporan live tiktok shopee chika allyssa supersub penjualan penonton feedback kendala'
+    },
     // Operasional & Logistik
     {
       group: 'operasional',
@@ -149,7 +156,7 @@ var ToolCard = {
       card.appendChild(badge);
     }
     // Badge penanda webtool baru
-    if (config.hash === '#productive/meta-insight') {
+    if (config.hash === '#productive/meta-insight' || config.hash === '#productive/host-live') {
       var newBadge = document.createElement('span');
       newBadge.className = 'card-badge card-badge-new';
       newBadge.textContent = 'BARU';

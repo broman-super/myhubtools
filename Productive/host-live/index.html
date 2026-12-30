@@ -1,0 +1,2136 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <script>
+    // Anti-flash tema (standalone). Saat embedded, hub yang menentukan tema.
+    (function () {
+      if (window.self !== window.top) return;
+      var s = localStorage.getItem('reynahub-theme') || 'system';
+      var d = s === 'dark' ? 'dark' : s === 'light' ? 'light'
+        : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', d);
+    })();
+  </script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Host Live — REYNAHUB</title>
+  <meta name="description" content="Laporan sesi live TikTok dan Shopee: ringkasan performa host, riwayat laporan, kendala, ekspor CSV, dan cetak.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23FF0000'/%3E%3Ctext x='16' y='22' font-family='Helvetica,Arial,sans-serif' font-size='16' font-weight='700' fill='white' text-anchor='middle'%3ER%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="../../src/styles/tools.css">
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface2: #f1f5f9;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: rgba(15, 23, 42, .08);
+      --primary: #ff0000;
+      --primary-light: #ff7b7b;
+      --primary-ink: #cc0000;
+      --primary-soft: color-mix(in srgb, #ff0000 10%, transparent);
+      --on-primary: #ffffff;
+      --danger: #ef4444;
+      --danger-soft: color-mix(in srgb, #ef4444 10%, transparent);
+      --danger-border: color-mix(in srgb, #ef4444 45%, var(--border));
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --warning-soft: color-mix(in srgb, #f59e0b 12%, transparent);
+      --warning-border: color-mix(in srgb, #f59e0b 45%, var(--border));
+      --overlay: rgba(15, 23, 42, .45);
+      --platform-tt: #a1a1a1;
+      --platform-tt-bg: rgba(161, 161, 161, .12);
+      --platform-sp: #f97316;
+      --platform-sp-bg: rgba(249, 115, 22, .12);
+      --platform-wb: #3b82f6;
+      --avatar-c-bg: color-mix(in srgb, #ff0000 12%, var(--surface));
+      --avatar-a-bg: color-mix(in srgb, #3b82f6 14%, var(--surface));
+      --track-bg: color-mix(in srgb, var(--muted) 28%, transparent);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-bento: 18px;
+      --radius-full: 999px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, .05);
+      --shadow-md: 0 10px 24px -12px rgba(15, 23, 42, .16);
+      --shadow-lg: 0 20px 40px rgba(15, 23, 42, .18);
+      --focus-ring: 0 0 0 3px color-mix(in srgb, #ff0000 15%, transparent);
+      --space-1: 4px;
+      --space-2: 8px;
+      --space-3: 12px;
+      --space-4: 16px;
+      --space-5: 20px;
+      --space-6: 24px;
+      --space-8: 32px;
+      --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-display: 'Geomini', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface2: #162032;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: rgba(255, 255, 255, .08);
+      --primary: #ff3b3b;
+      --primary-light: #ff6b6b;
+      --primary-ink: #ff7b7b;
+      --primary-soft: color-mix(in srgb, #ff3b3b 18%, transparent);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+      --shadow-md: 0 12px 28px -12px rgba(0, 0, 0, .55);
+      --shadow-lg: 0 20px 40px rgba(0, 0, 0, .6);
+      --focus-ring: 0 0 0 3px color-mix(in srgb, #ff3b3b 25%, transparent);
+      --overlay: rgba(0, 0, 0, .6);
+      --platform-tt-bg: rgba(161, 161, 161, .18);
+      --platform-sp-bg: rgba(249, 115, 22, .18);
+      --avatar-c-bg: color-mix(in srgb, #ff3b3b 22%, var(--surface));
+      --avatar-a-bg: color-mix(in srgb, #3b82f6 24%, var(--surface));
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.5 var(--font-body);
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, .count { font-family: var(--font-display); }
+    h1, h2, h3, p { margin: 0; }
+    button, input, select, textarea { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { opacity: .48; cursor: not-allowed; }
+    :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; box-shadow: var(--focus-ring); }
+
+    .ico { width: 16px; height: 16px; flex: none; }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-3);
+      padding: 10px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+    .topbar-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 14px; }
+    .topbar-brand svg { width: 20px; height: 20px; color: var(--primary); flex-shrink: 0; }
+    .topbar-actions { display: flex; align-items: center; gap: var(--space-2); }
+    .btn-ghost {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 11px; border-radius: var(--radius-sm);
+      border: 1px solid transparent; background: transparent;
+      color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 600;
+      cursor: pointer; font-family: inherit;
+    }
+    .btn-ghost:hover { color: var(--text); background: var(--surface2); }
+    .theme-toggle {
+      width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center;
+      border-radius: var(--radius-sm); border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); cursor: pointer;
+    }
+    .theme-toggle svg { width: 17px; height: 17px; }
+    .theme-toggle .ico-sun { display: none; }
+    [data-theme="dark"] .theme-toggle .ico-sun { display: block; }
+    [data-theme="dark"] .theme-toggle .ico-moon { display: none; }
+
+    .tool-main { flex: 1; overflow-y: auto; padding: var(--space-4) clamp(12px, 1.8vw, 28px) 32px; }
+    .wrap { max-width: 1560px; width: 100%; margin: 0 auto; }
+
+    .toolbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-3);
+    }
+    .tabs {
+      display: flex; gap: var(--space-1); flex-wrap: wrap;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-md); padding: var(--space-1);
+    }
+    .tab {
+      display: inline-flex; align-items: center; gap: 6px;
+      min-height: 40px; padding: 8px 12px;
+      border-radius: var(--radius-sm); border: 1px solid transparent;
+      background: transparent; color: var(--muted);
+      font-size: 13px; font-weight: 600; line-height: 1.2;
+    }
+    .tab:hover { color: var(--text); background: var(--surface2); }
+    .tab.active {
+      background: var(--primary-soft); color: var(--primary-ink);
+      border-color: color-mix(in srgb, var(--primary) 30%, transparent);
+    }
+    .toolbar-status { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center;
+      background: var(--surface2); color: var(--text);
+      padding: 5px 10px; border-radius: var(--radius-full);
+      border: 1px solid var(--border); font-size: 12px; white-space: nowrap;
+    }
+    .pill.demo { background: var(--warning-soft); border-color: var(--warning-border); }
+    .pill.offline { background: var(--danger-soft); border-color: var(--danger-border); }
+
+    .primary, .secondary, .ghost {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 16px; min-height: 44px;
+      border-radius: var(--radius-md); border: 1px solid transparent;
+      font-size: 13px; font-weight: 700; line-height: 1.2; font-family: inherit;
+      transition: background .15s ease, border-color .15s ease, color .15s ease;
+    }
+    .primary { background: var(--primary); color: var(--on-primary); border-color: var(--primary); box-shadow: var(--shadow-sm); }
+    .primary:hover { background: var(--primary-light); border-color: var(--primary-light); }
+    .primary:active { transform: scale(.97); }
+    .secondary { background: var(--surface); color: var(--text); border-color: var(--border); }
+    .secondary:hover { background: var(--surface2); }
+    .ghost { background: transparent; color: var(--text); }
+    .ghost:hover { background: var(--surface2); }
+    .btn-sm { min-height: 36px; padding: 7px 12px; font-size: 12px; }
+    .linkbtn {
+      background: transparent; color: var(--primary-ink); border: 0;
+      padding: 6px 4px; min-height: 32px; font-family: inherit;
+      font-size: 13px; font-weight: 600; text-decoration: underline;
+    }
+    .linkbtn:hover { color: var(--text); }
+
+    .heading {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-4); margin-bottom: var(--space-5);
+    }
+    .heading h1 { font-size: clamp(24px, 3vw, 30px); line-height: 1.15; letter-spacing: -.02em; }
+    .heading p { color: var(--muted); margin-top: 6px; font-size: 13px; }
+    .heading .actions { flex-shrink: 0; }
+    .dash .heading { margin-bottom: var(--space-3); align-items: flex-end; }
+    .dash .heading h1 { font-size: clamp(22px, 2.4vw, 27px); }
+    .dash .heading p { margin-top: 4px; font-size: 12.5px; }
+    h2 { font-size: 17px; letter-spacing: -.01em; }
+    h3 { font-size: 15px; }
+
+    .notice {
+      border: 1px solid var(--warning-border); background: var(--warning-soft);
+      padding: 11px 14px; border-radius: var(--radius-md);
+      color: var(--text); font-size: 13px; margin-bottom: var(--space-4);
+    }
+    .dash .notice {
+      display: flex; align-items: center; gap: 8px;
+      padding: 7px 11px; font-size: 12px;
+      border-radius: var(--radius-sm); margin-bottom: var(--space-3);
+    }
+    .dash .notice::before {
+      content: ''; width: 6px; height: 6px; border-radius: 50%;
+      background: var(--warning); flex: none;
+    }
+    .notice-error { border-color: var(--danger-border); background: var(--danger-soft); }
+    .dash .notice.notice-error::before { background: var(--danger); }
+    .notice .linkbtn { margin-left: auto; flex: none; padding: 2px 4px; min-height: 0; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-bento); padding: var(--space-5);
+      min-width: 0; box-shadow: var(--shadow-sm);
+    }
+    .filters {
+      display: flex; align-items: flex-end; flex-wrap: wrap;
+      gap: var(--space-3); margin-bottom: var(--space-4);
+    }
+    .filters label { flex: 1; min-width: 140px; }
+    .filters .smallbutton { flex: none; }
+    .dash .filters {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+      align-items: end; gap: 8px;
+      padding: 10px 12px; margin-bottom: var(--space-3);
+      border-radius: var(--radius-md); box-shadow: none;
+    }
+    .dash .filters label {
+      min-width: 0; font-size: 11px; font-weight: 700;
+      letter-spacing: .04em; text-transform: uppercase; color: var(--muted);
+    }
+    .dash .filters input, .dash .filters select {
+      min-height: 36px; padding: 7px 10px; margin-top: 4px;
+      font-size: 12.5px; border-radius: var(--radius-sm);
+    }
+    .dash .filters .smallbutton {
+      min-height: 36px; padding: 7px 12px; border-radius: var(--radius-sm);
+    }
+    .dash .filters .range-picker,
+    .dash .filters .dropdown-picker {
+      min-width: 0; font-size: 11px; font-weight: 700;
+      letter-spacing: .04em; text-transform: uppercase; color: var(--muted);
+    }
+    .filters .range-picker { flex: 1; min-width: 180px; position: relative; }
+    .filters .dropdown-picker { flex: 1; min-width: 140px; position: relative; }
+    .date-picker-field { position: relative; }
+    .range-trigger {
+      display: flex; align-items: center; gap: 8px; width: 100%;
+      margin-top: 4px; padding: 6px 10px; min-height: 36px;
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      background: var(--surface); color: var(--text);
+      text-align: left; font: inherit; text-transform: none; letter-spacing: 0;
+      cursor: pointer; transition: border-color .15s ease, background .15s ease;
+    }
+    .range-trigger:hover {
+      border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+      background: var(--surface2);
+    }
+    .range-trigger[aria-expanded="true"] {
+      border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+      box-shadow: var(--focus-ring);
+    }
+    .range-trigger > .ico { width: 15px; height: 15px; color: var(--muted); flex: none; }
+    .range-trigger-text { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.2; }
+    .range-trigger-label { font-size: 12.5px; font-weight: 700; color: var(--text); }
+    .range-trigger-text small {
+      font-size: 10.5px; color: var(--muted);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .range-trigger .chev { margin-left: auto; transition: transform .15s ease; }
+    .range-trigger[aria-expanded="true"] .chev { transform: rotate(180deg); }
+    .range-popup {
+      position: absolute; z-index: 70; top: calc(100% + 6px); left: 0;
+      width: min(680px, calc(100vw - 24px));
+      max-height: min(80vh, 640px); overflow: auto;
+      padding: 14px;
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: var(--radius-bento);
+      box-shadow: var(--shadow-lg);
+      font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none;
+    }
+    .range-popup[hidden] { display: none; }
+    .range-popup-top { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 14px; }
+    .range-presets {
+      display: flex; flex-direction: column; gap: 4px;
+      padding-right: 12px; border-right: 1px solid var(--border);
+    }
+    .range-preset {
+      display: flex; align-items: center; width: 100%;
+      padding: 7px 9px; border: 1px solid transparent;
+      border-radius: var(--radius-sm); background: transparent;
+      color: var(--text); font: inherit; font-size: 12.5px; font-weight: 600;
+      text-align: left; cursor: pointer;
+    }
+    .range-preset:hover { background: var(--surface2); }
+    .range-preset.active {
+      background: var(--primary-soft); color: var(--primary-ink);
+      border-color: color-mix(in srgb, var(--primary) 30%, transparent);
+    }
+    .range-cal-wrap { min-width: 0; }
+    .range-cal-top {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 8px;
+    }
+    .range-hint { flex: 1; text-align: center; font-size: 11px; color: var(--muted); }
+    .cal-nav {
+      width: 30px; height: 30px; flex: none;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      background: var(--surface); color: var(--text); cursor: pointer;
+    }
+    .cal-nav:hover { background: var(--surface2); }
+    .cal-nav .ico { width: 14px; height: 14px; }
+    .range-calendars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .cal-month { min-width: 0; }
+    .cal-month-title {
+      margin: 0 0 6px; text-align: center; font-size: 12px; font-weight: 700; color: var(--text);
+    }
+    .cal-weekdays, .cal-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+    .cal-weekdays span {
+      padding: 3px 0; text-align: center; font-size: 10px; font-weight: 700; color: var(--muted);
+    }
+    .cal-day {
+      display: flex; align-items: center; justify-content: center;
+      height: 32px; padding: 0; border: 0; border-radius: var(--radius-sm);
+      background: transparent; color: var(--text);
+      font: inherit; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+    .cal-day:hover { background: var(--surface2); }
+    .cal-day.outside { color: var(--muted); opacity: .55; }
+    .cal-day.in-range { background: var(--primary-soft); color: var(--text); border-radius: 0; }
+    .cal-day.is-start, .cal-day.is-end { background: var(--primary); color: var(--on-primary); }
+    .cal-day.is-start { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+    .cal-day.is-end { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+    .cal-day.is-start.is-end { border-radius: var(--radius-sm); }
+    .cal-day.is-today { box-shadow: inset 0 0 0 1px var(--primary); }
+    .cal-day.is-start:hover, .cal-day.is-end:hover { background: var(--primary-light); color: var(--on-primary); }
+    .range-foot {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; flex-wrap: wrap; margin-top: 12px; padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .range-selected { font-size: 12px; color: var(--muted); }
+    .range-selected strong { color: var(--text); }
+    .range-actions { display: flex; gap: 8px; margin-left: auto; }
+    .range-actions .primary, .range-actions .secondary {
+      min-height: 36px; padding: 7px 12px; font-size: 12px; border-radius: var(--radius-sm);
+    }
+    .range-popup.single-popup { width: min(360px, calc(100vw - 24px)); }
+    .single-cal { grid-template-columns: 1fr; }
+    .cal-day.is-disabled { color: var(--muted); opacity: .35; cursor: not-allowed; }
+    .cal-day.is-disabled:hover { background: transparent; }
+    .form-card .range-trigger { margin-top: 6px; min-height: 44px; }
+    .form-card .range-trigger-label { font-size: 13px; }
+    .dropdown-menu {
+      position: absolute; z-index: 70; top: calc(100% + 6px); left: 0; right: 0;
+      width: auto; min-width: 160px; padding: 6px; max-height: 260px; overflow: auto;
+    }
+    .dropdown-option {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      width: 100%; padding: 8px 10px; border: 1px solid transparent;
+      border-radius: var(--radius-sm); background: transparent; color: var(--text);
+      font: inherit; font-size: 12.5px; font-weight: 600; text-align: left; cursor: pointer;
+    }
+    .dropdown-option:hover { background: var(--surface2); }
+    .dropdown-option.active {
+      background: var(--primary-soft); color: var(--primary-ink);
+      border-color: color-mix(in srgb, var(--primary) 30%, transparent);
+    }
+    .dropdown-option .ico { width: 14px; height: 14px; flex: none; }
+    .cta-primary { min-height: 46px; padding: 11px 20px; font-size: 14px; box-shadow: var(--shadow-md); }
+    .cta-primary .ico { width: 17px; height: 17px; }
+    .field { display: block; font-size: 13px; font-weight: 600; color: var(--text); }
+    input, select, textarea {
+      display: block; width: 100%;
+      border: 1px solid var(--border); border-radius: var(--radius-md);
+      background: var(--surface); color: var(--text);
+      padding: 10px 12px; min-height: 44px; margin-top: 6px;
+    }
+    input::placeholder, textarea::placeholder { color: var(--muted); }
+    textarea { min-height: 120px; resize: vertical; }
+    input[type="checkbox"] {
+      width: auto; min-height: 0; display: inline; margin: 0;
+      accent-color: var(--primary);
+    }
+
+    .kpis {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 1px; background: var(--border);
+      border: 1px solid var(--border); border-radius: var(--radius-bento);
+      overflow: hidden; box-shadow: var(--shadow-sm); margin-bottom: var(--space-3);
+    }
+    .kpis .kpi {
+      background: var(--surface); border: 0; border-radius: 0; box-shadow: none;
+      margin: 0; padding: 11px 16px 12px;
+      display: flex; flex-direction: column; justify-content: center;
+    }
+    .kpi .label {
+      font-size: 11px; font-weight: 700; letter-spacing: .06em;
+      text-transform: uppercase; color: var(--muted);
+    }
+    .kpi strong {
+      display: block; font-size: clamp(20px, 2.1vw, 29px);
+      letter-spacing: -.03em; line-height: 1.15; margin: 4px 0 2px;
+      overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+    }
+    .kpi small { color: var(--muted); font-size: 11px; }
+
+    .dash-grid {
+      display: grid; grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: var(--space-3);
+    }
+    .dash-grid > .card { padding: 13px 15px 15px; margin: 0; border-radius: var(--radius-bento); }
+    .dash-grid > .col-7 { grid-column: span 7; }
+    .dash-grid > .col-5 { grid-column: span 5; }
+    .dash-grid > .col-4 { grid-column: span 4; }
+    .dash-grid > .col-12 { grid-column: span 12; }
+    .dash .section-head { margin-bottom: 10px; }
+    .dash .section-head h2, .dash .card > h2 { font-size: 15px; }
+    .dash .section-head .muted { font-size: 11px; }
+    .section-head {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: var(--space-3); margin-bottom: var(--space-4);
+    }
+    .bars {
+      display: flex; align-items: flex-end; gap: 6px; height: 146px;
+      padding-top: 10px; border-bottom: 1px solid var(--border);
+    }
+    .day {
+      flex: 1; display: flex; justify-content: center; align-items: flex-end;
+      height: 100%; min-width: 0; gap: 3px; position: relative;
+    }
+    .bar { width: 38%; min-width: 3px; border-radius: 5px 5px 2px 2px; max-width: 20px; min-height: 0; }
+    .tt { background: var(--platform-tt); }
+    .sp { background: var(--platform-sp); }
+    .xlabels { display: flex; gap: 6px; margin-top: 5px; }
+    .xlabels span { flex: 1; min-width: 0; text-align: center; font-size: 10px; color: var(--muted); }
+    .legend { display: flex; gap: var(--space-3); font-size: 11px; color: var(--muted); margin-top: 8px; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; }
+
+    .platform-card { margin: 0 0 11px; }
+    .platform-card:last-child { margin-bottom: 0; }
+    .platform-card .line {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 4px;
+    }
+    .platform-card .line strong { display: inline-flex; align-items: center; font-size: 13px; }
+    .platform-card .line strong:last-child { font-variant-numeric: tabular-nums; }
+    .platform-card .host-stats { margin-top: 4px; font-size: 11px; }
+    .track { background: var(--track-bg); height: 7px; border-radius: var(--radius-full); overflow: hidden; }
+    .track .fill { display: block; height: 100%; border-radius: var(--radius-full); }
+
+    .metric-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px; margin-top: 0;
+    }
+    .metric-grid > div { background: var(--surface2); padding: 8px 10px; border-radius: var(--radius-sm); }
+    .metric-grid strong { display: block; font-size: 17px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+    .metric-grid .muted { display: block; }
+
+    .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 0; }
+    .host-card { border: 0; border-radius: 0; padding: 0 12px; min-width: 0; }
+    .host-card:first-child { padding-left: 0; border-right: 1px solid var(--border); }
+    .host-card:last-child { padding-right: 0; }
+    .host-card .team { margin: 0 0 8px; }
+    .team { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+    .avatar {
+      display: grid; place-items: center; width: 36px; height: 36px;
+      border-radius: 10px; font-weight: 800; flex: none;
+      background: var(--surface2); color: var(--text);
+    }
+    .avatar.c { background: var(--avatar-c-bg); }
+    .avatar.a { background: var(--avatar-a-bg); }
+    .dash .avatar { width: 30px; height: 30px; border-radius: 8px; font-size: 12px; }
+    .team small { display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .host-card strong.big {
+      font-size: 17px; line-height: 1.25; display: block; margin: 3px 0;
+      overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
+    }
+    .host-stats {
+      display: flex; justify-content: space-between; gap: var(--space-2);
+      font-size: 11px; color: var(--muted); flex-wrap: wrap;
+    }
+
+    .table-wrap { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; font-size: 13px; text-align: left; white-space: nowrap; }
+    th {
+      color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .5px;
+      text-transform: uppercase; background: var(--surface2);
+      padding: 12px 10px; border-bottom: 1px solid var(--border);
+    }
+    td { padding: 12px 10px; border-bottom: 1px solid var(--border); }
+    td .muted { display: block; }
+    td:last-child { white-space: normal; }
+    .empty { text-align: center; color: var(--muted); padding: 38px 12px; }
+    .feedback-item { margin-top: 0; }
+    .dash .feedback-list { display: grid; gap: 6px; }
+    .dash .feedback-item {
+      border: 0; border-radius: var(--radius-sm); background: var(--surface2);
+      padding: 8px 10px;
+    }
+    .dash .feedback-item small { font-size: 10.5px; }
+    .dash .feedback-item .feedback { font-size: 12px; line-height: 1.45; margin-top: 2px; }
+    .dash .empty { padding: 22px 10px; font-size: 12px; }
+    .dash-grid .col-12 th, .dash-grid .col-12 td { padding: 9px 10px; }
+    .dash-grid .col-12 td { font-size: 12.5px; }
+    .dash-grid tbody tr:last-child td { border-bottom: 0; }
+
+    .form-shell { max-width: 850px; margin: 0 auto; }
+    .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: var(--space-5); }
+    .step { font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+    .step i { display: block; height: 5px; background: var(--track-bg); border-radius: var(--radius-full); margin-bottom: 8px; }
+    .step.current { color: var(--text); font-weight: 800; }
+    .step.current i, .step.done i { background: var(--primary); }
+    .form-card { padding: var(--space-6); }
+    .form-card h2 { font-size: 23px; margin-bottom: 6px; }
+    .form-card > p { color: var(--muted); margin-bottom: var(--space-6); }
+    .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 17px; }
+    .fields.duration-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: var(--space-2); }
+    .wide { grid-column: 1 / -1; }
+    .host-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 9px; }
+    .choice {
+      padding: 14px; min-height: 56px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: var(--radius-md); text-align: left;
+      display: flex; align-items: center; gap: 10px;
+      color: var(--text); font-weight: 600;
+    }
+    .choice.selected {
+      background: var(--primary-soft);
+      border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+    }
+    .check {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--surface2); padding: 14px;
+      border-radius: var(--radius-md); margin-bottom: 17px; font-weight: 600;
+    }
+    .form-footer {
+      display: flex; justify-content: space-between; gap: 10px;
+      margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border);
+    }
+    .draft-footer { border-top: 0; padding-top: 0; margin-top: var(--space-3); align-items: center; }
+    .error {
+      color: var(--text); background: var(--danger-soft);
+      border: 1px solid var(--danger-border);
+      padding: 10px 12px; border-radius: var(--radius-sm);
+      margin-top: 15px; font-size: 13px; display: none;
+    }
+    .error.show { display: block; }
+
+    .review { display: grid; gap: var(--space-3); }
+    .review-block { padding: 13px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+    .review-block dl {
+      display: grid; grid-template-columns: 1fr auto; gap: 7px;
+      margin: 10px 0 0; font-size: 13px;
+    }
+    .review-block dt { color: var(--muted); }
+    .review-block dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+    .detail-gap { height: 15px; }
+    .feedback { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+    #toast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 100;
+      background: var(--text); color: var(--surface);
+      border-radius: var(--radius-md); padding: 12px 17px;
+      max-width: calc(100% - 48px); display: none; box-shadow: var(--shadow-md);
+    }
+    #toast.show { display: block; }
+
+    dialog {
+      border: 1px solid var(--border); border-radius: var(--radius-bento);
+      padding: var(--space-6); max-width: 560px; width: calc(100% - 32px);
+      max-height: 85vh; overflow: auto;
+      background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg);
+    }
+    dialog::backdrop { background: var(--overlay); }
+    dialog.dialog-sm { max-width: 440px; }
+    dialog #close-detail { margin-top: 15px; }
+    .dialog-text { color: var(--muted); margin-top: var(--space-2); }
+    .button-row { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
+    .smallbutton { font-size: 13px; }
+
+    .is-embedded .topbar { display: none !important; }
+
+    @media (max-width: 1100px) {
+      .tool-main { padding: var(--space-4) 16px 32px; }
+      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .dash-grid > .col-7, .dash-grid > .col-5 { grid-column: span 12; }
+      .dash-grid > .col-4 { grid-column: span 6; }
+      .dash-grid > .col-4.col-feedback { grid-column: span 12; }
+    }
+    @media (max-width: 760px) {
+      .topbar { padding: 10px 14px; height: 56px; }
+      .tool-main { padding: 14px 12px 32px; }
+      .toolbar { align-items: stretch; flex-direction: column; }
+      .tabs { display: grid; grid-template-columns: repeat(3, 1fr); }
+      .tab { justify-content: center; text-align: center; padding: 8px 6px; font-size: 12px; gap: 5px; }
+      .toolbar-status { justify-content: space-between; }
+      .heading { align-items: flex-start; flex-wrap: wrap; margin-bottom: 17px; }
+      .heading h1 { font-size: 26px; }
+      .heading p { font-size: 13px; }
+      .card { padding: var(--space-4); }
+      .kpis { gap: 1px; }
+      .kpis .kpi { padding: 10px 12px 11px; }
+      .kpi strong { font-size: 20px; }
+      .filters { gap: var(--space-2); }
+      .filters label { min-width: 115px; }
+      .compare { grid-template-columns: 1fr; }
+      .host-card { padding: var(--space-3); }
+      .host-card strong.big { font-size: 18px; }
+      .fields { grid-template-columns: 1fr; gap: 14px; }
+      .form-card { padding: 18px; }
+      .step { font-size: 10px; }
+      .metric-grid { grid-template-columns: repeat(2, 1fr); }
+      .primary, .secondary { min-height: 46px; }
+      .form-footer button { flex: 1; }
+      .draft-footer .linkbtn { flex: 0 0 auto; }
+      .xlabels span { font-size: 9px; }
+      .dash .heading { margin-bottom: var(--space-3); }
+      .dash .heading h1 { font-size: 22px; }
+      .dash .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 10px; }
+      .dash .filters input, .dash .filters select { min-height: 44px; }
+      .dash .filters .smallbutton { grid-column: 1 / -1; justify-self: start; min-height: 40px; }
+      .dash .filters .range-picker { grid-column: 1 / -1; }
+      .dash .range-trigger { min-height: 44px; }
+      .range-popup {
+        position: fixed; left: 12px; right: 12px; top: auto; bottom: 12px;
+        width: auto; max-height: 82vh;
+      }
+      .range-popup-top { grid-template-columns: 1fr; gap: 10px; }
+      .range-presets {
+        flex-direction: row; flex-wrap: wrap; gap: 4px;
+        padding-right: 0; padding-bottom: 10px;
+        border-right: 0; border-bottom: 1px solid var(--border);
+      }
+      .range-preset { width: auto; flex: 1 1 auto; justify-content: center; padding: 7px 10px; }
+      .range-calendars { grid-template-columns: 1fr; gap: 14px; }
+      .cal-day { height: 36px; }
+      .range-actions .primary, .range-actions .secondary { min-height: 44px; }
+      .dropdown-menu {
+        position: absolute; top: calc(100% + 6px); left: 0; right: 0; bottom: auto;
+        width: auto; max-height: 220px;
+      }
+      .heading .actions { width: 100%; }
+      .heading .actions .button-row { width: 100%; }
+      .heading .actions .cta-primary { flex: 1; }
+      .dash .heading .actions .cta-primary { width: 100%; min-height: 48px; font-size: 14.5px; }
+      .dash-grid { gap: 10px; }
+      .dash-grid > .card { padding: 12px; }
+      .dash-grid > .col-4 { grid-column: span 12; }
+      .dash .compare { grid-template-columns: 1fr; }
+      .dash .host-card { padding: 10px 0; }
+      .dash .host-card:first-child {
+        padding-top: 0; border-right: 0; border-bottom: 1px solid var(--border);
+      }
+      .dash .host-card:last-child { padding-bottom: 0; }
+    }
+    @media (max-width: 360px) {
+      .toolbar-status #mode { display: none; }
+      .host-choice .choice { padding: 10px; gap: 6px; }
+      .compare { grid-template-columns: 1fr; }
+      .steps { gap: 3px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+      .primary:active { transform: none; }
+    }
+
+    @media print {
+      @page { size: A4 landscape; margin: 15mm; }
+      :root, [data-theme="dark"] {
+        color-scheme: light;
+        --bg: #ffffff;
+        --surface: #ffffff;
+        --surface2: #f8fafc;
+        --text: #000000;
+        --muted: #334155;
+        --border: rgba(15, 23, 42, .16);
+        --primary: #000000;
+        --primary-light: #000000;
+        --primary-ink: #000000;
+        --primary-soft: #f1f5f9;
+        --shadow-sm: none;
+        --shadow-md: none;
+        --shadow-lg: none;
+        --platform-tt: #64748b;
+        --platform-sp: #334155;
+        --track-bg: #e2e8f0;
+      }
+      body {
+        height: auto; overflow: visible; display: block;
+        background: #fff !important; color: #000 !important;
+      }
+      .topbar, .toolbar, .filters, .heading .actions, .no-print, #toast, dialog { display: none !important; }
+      .tool-main { overflow: visible; padding: 0; }
+      .card { break-inside: avoid; box-shadow: none; margin-bottom: 10px; }
+      .dash-grid { display: block; }
+      .dash-grid > .card { margin-bottom: 10px; }
+      .table-wrap { overflow: visible; }
+      table { white-space: normal; }
+      * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.93 19.07a10 10 0 0 1 0-14.14"/><path d="M7.76 16.24a6 6 0 0 1 0-8.49"/><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+      <span>Host Live</span>
+    </div>
+    <div class="topbar-actions">
+      <a class="btn-ghost no-print" href="../../index.html">Kembali ke Hub</a>
+      <button class="theme-toggle" id="theme-toggle" type="button" title="Ubah tema" aria-label="Ubah tema">
+        <svg class="ico-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg class="ico-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="tool-main">
+    <div class="wrap">
+      <div class="toolbar no-print">
+        <nav class="tabs" aria-label="Bagian laporan host live">
+          <button type="button" class="tab active" data-nav="dashboard" aria-current="page">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            <span>Ringkasan</span>
+          </button>
+          <button type="button" class="tab" data-nav="reports">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            <span>Riwayat laporan</span>
+          </button>
+          <button type="button" class="tab" data-nav="form">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+            <span>Isi laporan</span>
+          </button>
+        </nav>
+        <div class="toolbar-status">
+          <span id="mode" class="pill">Memuat data...</span>
+          <button type="button" id="demo" class="secondary btn-sm">Data contoh</button>
+        </div>
+      </div>
+      <div id="main" tabindex="-1"></div>
+    </div>
+  </main>
+
+  <dialog id="detail" class="dialog" aria-label="Detail laporan">
+    <div id="detail-body"></div>
+    <button type="button" id="close-detail" class="secondary">Tutup</button>
+  </dialog>
+  <dialog id="confirm" class="dialog dialog-sm" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <h2 id="confirm-title">Konfirmasi</h2>
+    <p id="confirm-message" class="dialog-text"></p>
+    <div class="form-footer">
+      <button type="button" id="confirm-no" class="secondary">Batal</button>
+      <button type="button" id="confirm-yes" class="primary">Ya, lanjutkan</button>
+    </div>
+  </dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    document.body.classList.toggle('is-embedded', window.self !== window.top);
+    (function () {
+      var root = document.documentElement;
+      var isEmbedded = window.self !== window.top;
+      function apply(t) { root.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light'); }
+      function cur() { return root.getAttribute('data-theme') === 'dark' ? 'dark' : 'light'; }
+      if (isEmbedded) {
+        // Listener dulu, baru minta tema (hindari balasan datang sebelum listener aktif).
+        window.addEventListener('message', function (e) {
+          if (e.data && e.data.type === 'SET_THEME' && (e.data.theme === 'dark' || e.data.theme === 'light')) apply(e.data.theme);
+        });
+        window.parent.postMessage({ type: 'request-theme' }, '*');
+      } else {
+        var saved = localStorage.getItem('reynahub-theme');
+        apply(saved === 'dark' ? 'dark' : saved === 'light' ? 'light'
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+      }
+      var btn = document.getElementById('theme-toggle');
+      if (btn) btn.addEventListener('click', function () {
+        var n = cur() === 'dark' ? 'light' : 'dark';
+        apply(n);
+        if (isEmbedded) window.parent.postMessage({ type: 'THEME_CHANGED', theme: n }, '*');
+        else localStorage.setItem('reynahub-theme', n);
+      });
+    })();
+  </script>
+
+  <script>
+    // Inti data Host Live: validasi, normalisasi, agregasi, CSV, data contoh.
+    // Dipisah dari UI supaya bisa diuji statis dari HTML.
+    (function (root) {
+      const HOSTS = ['Chika', 'Allyssa'];
+      const PLATFORMS = ['tiktok', 'shopee'];
+      const PNAME = { tiktok: 'TikTok', shopee: 'Shopee' };
+      const METRICS = {
+        viewers: 'Total penonton',
+        likes: 'Jumlah like',
+        comments: 'Jumlah komentar',
+        shares: 'Jumlah dibagikan',
+        followers: 'Follower bertambah',
+        units: 'Produk terjual',
+        sales: 'Total penjualan (Rp)'
+      };
+
+      const today = () => new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).format(new Date());
+
+      const dateShift = (day, offset) => {
+        const d = new Date(day + 'T12:00:00Z');
+        d.setUTCDate(d.getUTCDate() + offset);
+        return d.toISOString().slice(0, 10);
+      };
+
+      const id = () => (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function')
+        ? globalThis.crypto.randomUUID()
+        : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+            const r = Math.random() * 16 | 0;
+            return (c === 'x' ? r : (r & 3 | 8)).toString(16);
+          });
+
+      const blankPlatform = () => ({
+        active: true,
+        ...Object.fromEntries(Object.keys(METRICS).map(k => [k, '']))
+      });
+
+      const draft = () => ({
+        id: id(),
+        host: '',
+        date: today(),
+        start: '',
+        hours: '',
+        minutes: '0',
+        seconds: '0',
+        tiktok: blankPlatform(),
+        shopee: blankPlatform(),
+        feedback: ''
+      });
+
+      const validDate = s => /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s))
+        && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
+
+      const int = (v, min = 0, max = 999999999999) => String(v).trim() !== ''
+        && /^\d+$/.test(String(v)) && Number.isSafeInteger(+v) && +v >= min && +v <= max;
+
+      function validate(d, step) {
+        if (step === 0 || step === 4) {
+          if (!HOSTS.includes(d.host)) return 'Pilih nama host.';
+          if (!validDate(d.date) || d.date > today()) return 'Tanggal live tidak valid atau berada di masa depan.';
+          if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.start)) return 'Isi jam mulai yang valid.';
+          if (!int(d.hours, 0, 24) || !int(d.minutes, 0, 59) || !int(d.seconds, 0, 59)) {
+            return 'Isi durasi dalam jam (0–24), menit (0–59) dan detik (0–59).';
+          }
+          const dur = +d.hours * 3600 + +d.minutes * 60 + +d.seconds;
+          if (dur <= 0 || dur > 86400) return 'Durasi harus lebih dari nol dan maksimal 24 jam.';
+        }
+        if (step === 1 || step === 2 || step === 4) {
+          for (const p of step === 4 ? PLATFORMS : [PLATFORMS[step - 1]]) {
+            if (!d[p] || !d[p].active) continue;
+            for (const k of Object.keys(METRICS)) {
+              const v = d[p][k];
+              if (k === 'viewers' && String(v).trim() === '') {
+                return 'Total penonton ' + PNAME[p] + ' wajib diisi (0 jika benar-benar nol).';
+              }
+              if (String(v).trim() !== '' && !int(v)) {
+                return METRICS[k] + ' harus berupa bilangan bulat nonnegatif.';
+              }
+            }
+          }
+        }
+        if (step === 4 && !PLATFORMS.some(p => d[p] && d[p].active)) return 'Aktifkan minimal satu platform live.';
+        if ((step === 3 || step === 4) && (typeof d.feedback !== 'string' || d.feedback.length > 4000)) {
+          return 'Kendala maksimal 4.000 karakter.';
+        }
+        return '';
+      }
+
+      function normalize(d) {
+        return {
+          id: d.id,
+          host: d.host,
+          date: d.date,
+          start: d.start,
+          duration_seconds: +d.hours * 3600 + +d.minutes * 60 + +d.seconds,
+          feedback: (d.feedback || '').trim(),
+          created_at: d.created_at || new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          ...Object.fromEntries(PLATFORMS.map(p => [
+            p,
+            d[p] && d[p].active
+              ? Object.fromEntries(Object.keys(METRICS).map(k => [
+                  k,
+                  String(d[p][k]).trim() === '' ? null : +d[p][k]
+                ]))
+              : null
+          ]))
+        };
+      }
+
+      function toDraft(r) {
+        return {
+          ...r,
+          hours: String(Math.floor(r.duration_seconds / 3600)),
+          minutes: String(Math.floor(r.duration_seconds % 3600 / 60)),
+          seconds: String(r.duration_seconds % 60),
+          ...Object.fromEntries(PLATFORMS.map(p => [
+            p,
+            r[p]
+              ? { active: true, ...Object.fromEntries(Object.keys(METRICS).map(k => [k, r[p][k] ?? ''])) }
+              : { ...blankPlatform(), active: false }
+          ]))
+        };
+      }
+
+      function duplicate(rows, r) {
+        return rows.some(x => x.id !== r.id && x.host === r.host && x.date === r.date && x.start === r.start);
+      }
+
+      function filter(rows, f) {
+        return rows.filter(r => (!f.host || r.host === f.host)
+          && (!f.from || r.date >= f.from)
+          && (!f.to || r.date <= f.to)
+          && (!f.platform || r[f.platform]))
+          .sort((a, b) => (b.date + b.start).localeCompare(a.date + a.start));
+      }
+
+      function stats(rows, platform = '') {
+        const ps = platform ? [platform] : PLATFORMS;
+        const counts = {};
+        const values = {};
+        for (const k of Object.keys(METRICS)) {
+          const nums = rows.flatMap(r => ps.map(p => r[p] && r[p][k])).filter(v => v !== null && v !== undefined);
+          counts[k] = nums.length;
+          values[k] = nums.length ? nums.reduce((a, b) => a + b, 0) : null;
+        }
+        return {
+          ...values,
+          counts,
+          sessions: rows.length,
+          platformSessions: rows.reduce((n, r) => n + ps.filter(p => r[p]).length, 0),
+          duration: rows.reduce((n, r) => n + r.duration_seconds, 0)
+        };
+      }
+
+      const fmt = v => (v === null || v === undefined) ? '—' : Number(v).toLocaleString('id-ID');
+      const rupiah = v => (v === null || v === undefined) ? '—' : 'Rp ' + fmt(v);
+      const duration = s => Math.floor(s / 3600) + 'j ' + Math.floor(s % 3600 / 60) + 'm'
+        + (s % 60 ? ' ' + s % 60 + 'd' : '');
+
+      function csv(rows) {
+        const headers = [
+          'Host', 'Tanggal', 'Jam mulai', 'Durasi (detik)',
+          ...PLATFORMS.flatMap(p => [p + ' aktif', ...Object.values(METRICS).map(k => p + ' ' + k)]),
+          'Kendala'
+        ];
+        const esc = v => {
+          let s = String(v ?? '');
+          if (/^[\s]*[=+@-]/.test(s)) s = "'" + s;
+          return '"' + s.replace(/"/g, '""') + '"';
+        };
+        return '\uFEFF' + [
+          headers,
+          ...rows.map(r => [
+            r.host, r.date, r.start, r.duration_seconds,
+            ...PLATFORMS.flatMap(p => [
+              r[p] ? 'Ya' : 'Tidak',
+              ...Object.keys(METRICS).map(k => r[p] ? (r[p][k] ?? '') : '')
+            ]),
+            r.feedback
+          ])
+        ].map(r => r.map(esc).join(',')).join('\r\n');
+      }
+
+      function sample() {
+        return Array.from({ length: 12 }, (_, i) => {
+          const d = draft();
+          Object.assign(d, {
+            id: 'demo-' + i,
+            host: HOSTS[i % 2],
+            date: dateShift(today(), -Math.floor(i / 2)),
+            start: i % 2 ? '15:00' : '10:00',
+            hours: '2',
+            minutes: String(i * 3 % 60),
+            feedback: i === 3 ? 'Koneksi sempat tidak stabil.' : i === 8 ? 'Penonton menanyakan stok warna hitam.' : ''
+          });
+          for (const [p, j] of PLATFORMS.map((p, j) => [p, j])) {
+            d[p] = {
+              active: !(i % 5 === 0 && j === 1),
+              viewers: 240 + i * 43 - j * 65,
+              likes: 1200 + i * 123 - j * 400,
+              comments: 28 + i * 4,
+              shares: 6 + i,
+              followers: 3 + i,
+              units: 5 + i % 6,
+              sales: (5 + i % 6) * (j ? 85000 : 92000)
+            };
+          }
+          return normalize(d);
+        });
+      }
+
+      root.LiveCore = {
+        HOSTS, PLATFORMS, METRICS, today, dateShift, draft, validate, normalize,
+        toDraft, duplicate, filter, stats, fmt, rupiah, duration, csv, sample
+      };
+    })(typeof globalThis === 'object' ? globalThis : this);
+  </script>
+
+  <script>
+    // UI Host Live: dashboard, riwayat, wizard, draf lokal, ekspor, cetak.
+    'use strict';
+    const C = window.LiveCore;
+    const $ = s => document.querySelector(s);
+    const main = $('#main');
+    const DRAFT = 'reynahub.hostlive.draft.v1';
+    // Supabase project UNITOOLS. Anon key + kunci tim (x-write-token) memang publik di klien,
+    // sesuai docs/SECURITY.md; RLS membatasi akses tanpa kunci. Jangan pernah memakai service_role.
+    const CONFIG_DB = {
+      url: 'https://iyraamxkrygtzsqkvnqz.supabase.co',
+      anon: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Iml5cmFhbXhrcnlndHpzcWt2bnF6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY1MDE3NTQsImV4cCI6MjEwMjA3Nzc1NH0.g9naRe6CJaZ-FIZHjUkVx_62GZlxVFixQbIUzDF3M7s',
+      writeKey: 'f71777528484496aa4dc15b12fdfca88',
+      table: 'hl_reports'
+    };
+
+    const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+
+    const read = (k, fallback) => {
+      try {
+        const v = localStorage.getItem(k);
+        return v ? JSON.parse(v) : fallback;
+      } catch (err) {
+        console.warn('Host Live: gagal membaca penyimpanan lokal', k, err);
+        return fallback;
+      }
+    };
+    const write = (k, v) => {
+      try {
+        localStorage.setItem(k, JSON.stringify(v));
+        return true;
+      } catch (err) {
+        console.warn('Host Live: gagal menulis penyimpanan lokal', k, err);
+        return false;
+      }
+    };
+
+    const dbHeaders = () => ({
+      'apikey': CONFIG_DB.anon,
+      'Authorization': 'Bearer ' + CONFIG_DB.anon,
+      'Content-Type': 'application/json',
+      'x-write-token': CONFIG_DB.writeKey
+    });
+
+    async function dbRequest(path, options = {}) {
+      const res = await fetch(CONFIG_DB.url.replace(/\/+$/, '') + '/rest/v1/' + path, {
+        method: options.method || 'GET',
+        headers: { ...dbHeaders(), ...(options.headers || {}) },
+        body: options.body === undefined ? undefined : JSON.stringify(options.body)
+      });
+      const text = await res.text();
+      let payload = null;
+      if (text) {
+        try {
+          payload = JSON.parse(text);
+        } catch (parseErr) {
+          if (res.ok) throw new Error('Respons database tidak valid.');
+        }
+      }
+      if (!res.ok) {
+        const err = new Error((payload && payload.message) || ('Database HTTP ' + res.status));
+        err.status = res.status;
+        err.code = payload && payload.code;
+        throw err;
+      }
+      return payload;
+    }
+
+    function dbErrorMessage(err, fallback) {
+      if (err && err.code === 'STALE') {
+        return 'Laporan sudah diubah di perangkat lain. Muat ulang halaman sebelum mengedit lagi.';
+      }
+      if (err && (err.code === '23505' || err.status === 409)) {
+        return 'Laporan dengan host, tanggal, dan jam mulai yang sama sudah ada. Edit laporan tersebut dari riwayat.';
+      }
+      if (err && (err.status === 401 || err.status === 403)) {
+        return 'Akses database ditolak. Periksa kunci tim Supabase.';
+      }
+      return fallback || 'Tidak dapat terhubung ke database Supabase. Periksa koneksi lalu coba lagi.';
+    }
+
+    function normalizeRowFromDb(r) {
+      return {
+        id: r.id,
+        host: r.host,
+        date: r.date,
+        start: String(r.start || '').slice(0, 5),
+        duration_seconds: Number(r.duration_seconds),
+        tiktok: r.tiktok || null,
+        shopee: r.shopee || null,
+        feedback: r.feedback || '',
+        created_at: r.created_at,
+        updated_at: r.updated_at
+      };
+    }
+
+    async function fetchReportsFromDb() {
+      const PAGE = 1000;
+      const list = [];
+      let offset = 0;
+      while (true) {
+        const pageRows = await dbRequest(
+          CONFIG_DB.table + '?select=*&order=date.desc,start.desc&limit=' + PAGE + '&offset=' + offset
+        );
+        if (!Array.isArray(pageRows)) throw new Error('Format data laporan tidak valid.');
+        list.push(...pageRows);
+        if (pageRows.length < PAGE) break;
+        offset += PAGE;
+      }
+      return list.map(normalizeRowFromDb);
+    }
+
+    async function loadReports(showLoading = true) {
+      if (showLoading) {
+        dbStatus = 'loading';
+        dbError = '';
+        render();
+      }
+      try {
+        const data = await fetchReportsFromDb();
+        rows = data;
+        dbStatus = 'ready';
+        dbError = '';
+        lastLoadAt = Date.now();
+        if (page !== 'form' || showLoading) render();
+      } catch (err) {
+        console.error('Host Live: gagal memuat laporan dari Supabase', err);
+        dbStatus = 'error';
+        dbError = dbErrorMessage(err, 'Gagal memuat laporan dari Supabase. Periksa koneksi lalu coba lagi.');
+        if (page !== 'form' || showLoading) render();
+      }
+    }
+
+    async function saveReportToDb(r, isEdit, expectedUpdatedAt) {
+      const payload = {
+        host: r.host,
+        date: r.date,
+        start: r.start,
+        duration_seconds: r.duration_seconds,
+        tiktok: r.tiktok,
+        shopee: r.shopee,
+        feedback: r.feedback
+      };
+      let result;
+      if (isEdit) {
+        let path = CONFIG_DB.table + '?id=eq.' + encodeURIComponent(r.id);
+        if (expectedUpdatedAt) path += '&updated_at=eq.' + encodeURIComponent(expectedUpdatedAt);
+        result = await dbRequest(path, {
+          method: 'PATCH',
+          body: payload,
+          headers: { 'Prefer': 'return=representation' }
+        });
+        if (Array.isArray(result) && !result.length) {
+          const conflict = new Error('Laporan sudah diubah di perangkat lain.');
+          conflict.status = 409;
+          conflict.code = 'STALE';
+          throw conflict;
+        }
+      } else {
+        payload.id = r.id;
+        result = await dbRequest(CONFIG_DB.table, {
+          method: 'POST',
+          body: payload,
+          headers: { 'Prefer': 'return=representation' }
+        });
+      }
+      return Array.isArray(result) && result[0] ? normalizeRowFromDb(result[0]) : r;
+    }
+
+    let rows = [];
+    let demo = false;
+    let dbStatus = 'loading';
+    let dbError = '';
+    let saving = false;
+    let lastLoadAt = 0;
+    let page = 'dashboard';
+    let filters = { from: C.dateShift(C.today(), -29), to: C.today(), host: '', platform: '' };
+    let d = null;
+    let step = 0;
+    let toastTimer;
+    let pendingConfirm = null;
+    let rangeOpen = false;
+    let rangePending = null;
+    let rangeCursor = null;
+    let wizardDateOpen = false;
+    let wizardDatePending = null;
+    let wizardDateCursor = null;
+    let openDropdown = null;
+
+    const ICON_PLUS = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>';
+    const ICON_BACK = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>';
+    const ICON_NEXT = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>';
+    const ICON_CALENDAR = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>';
+    const ICON_CHEVRON = '<svg class="ico chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+    const ICON_CHECK = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+
+    const RANGE_PRESETS = [
+      { id: 'today', label: 'Hari ini' },
+      { id: 'yesterday', label: 'Kemarin' },
+      { id: '7d', label: '7 hari' },
+      { id: '30d', label: '30 hari' },
+      { id: '90d', label: '90 hari' }
+    ];
+    const BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const BULAN_PANJANG = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    const HARI_PENDEK = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+
+    function presetRange(id) {
+      const t = C.today();
+      if (id === 'today') return { from: t, to: t };
+      if (id === 'yesterday') {
+        const y = C.dateShift(t, -1);
+        return { from: y, to: y };
+      }
+      const days = id === '7d' ? 7 : id === '90d' ? 90 : 30;
+      return { from: C.dateShift(t, -(days - 1)), to: t };
+    }
+
+    function currentPresetId() {
+      for (const p of RANGE_PRESETS) {
+        const r = presetRange(p.id);
+        if (filters.from === r.from && filters.to === r.to) return p.id;
+      }
+      return 'custom';
+    }
+
+    function labelTanggal(day) {
+      const p = String(day).split('-');
+      if (p.length !== 3) return String(day);
+      return Number(p[2]) + ' ' + BULAN_PENDEK[Number(p[1]) - 1] + ' ' + p[0];
+    }
+
+    function labelRentang(from, to) {
+      if (!from && !to) return '—';
+      if (!to || from === to) return labelTanggal(from || to);
+      if (!from) return labelTanggal(to);
+      const a = from.split('-');
+      const b = to.split('-');
+      if (a[0] === b[0] && a[1] === b[1]) {
+        return Number(a[2]) + '–' + Number(b[2]) + ' ' + BULAN_PENDEK[Number(a[1]) - 1] + ' ' + a[0];
+      }
+      if (a[0] === b[0]) {
+        return Number(a[2]) + ' ' + BULAN_PENDEK[Number(a[1]) - 1] + ' – '
+          + Number(b[2]) + ' ' + BULAN_PENDEK[Number(b[1]) - 1] + ' ' + b[0];
+      }
+      return labelTanggal(from) + ' – ' + labelTanggal(to);
+    }
+
+    function dateUTC(day) {
+      const p = day.split('-').map(Number);
+      return new Date(Date.UTC(p[0], p[1] - 1, p[2]));
+    }
+    function dayUTC(d) { return d.toISOString().slice(0, 10); }
+    function addDays(day, n) {
+      const d = dateUTC(day);
+      d.setUTCDate(d.getUTCDate() + n);
+      return dayUTC(d);
+    }
+    function monthOf(day) { return day.slice(0, 8) + '01'; }
+    function addMonths(month, n) {
+      const p = month.split('-').map(Number);
+      return dayUTC(new Date(Date.UTC(p[0], p[1] - 1 + n, 1)));
+    }
+    function monthLabel(month) {
+      const p = month.split('-').map(Number);
+      return BULAN_PANJANG[p[1] - 1] + ' ' + p[0];
+    }
+    function daysInMonth(month) {
+      const p = month.split('-').map(Number);
+      return new Date(Date.UTC(p[0], p[1], 0)).getUTCDate();
+    }
+
+    function calendarMonth(month, selection) {
+      const sel = selection || rangePending;
+      const offset = (dateUTC(month).getUTCDay() + 6) % 7;
+      const total = daysInMonth(month);
+      const cellCount = Math.ceil((offset + total) / 7) * 7;
+      let html = '<div class="cal-month"><p class="cal-month-title">' + monthLabel(month) + '</p>'
+        + '<div class="cal-weekdays">' + HARI_PENDEK.map(d => '<span>' + d + '</span>').join('') + '</div>'
+        + '<div class="cal-days">';
+      for (let i = 0; i < cellCount; i++) {
+        const day = addDays(month, i - offset);
+        const cls = ['cal-day'];
+        const outside = day.slice(0, 7) !== month.slice(0, 7);
+        const disabled = !!(sel.disableAfter && day > sel.disableAfter);
+        if (outside) cls.push('outside');
+        if (disabled) cls.push('is-disabled');
+        if (!outside && !disabled && day === sel.from) cls.push('is-start');
+        if (!outside && !disabled && day === sel.to) cls.push('is-end');
+        if (!outside && !disabled && sel.from && sel.to && day > sel.from && day < sel.to) cls.push('in-range');
+        if (day === C.today()) cls.push('is-today');
+        html += '<button type="button" class="' + cls.join(' ') + '" data-day="' + day + '" aria-label="'
+          + labelTanggal(day) + '"' + (disabled ? ' disabled' : '') + '>' + Number(day.slice(8, 10)) + '</button>';
+      }
+      return html + '</div></div>';
+    }
+
+    function focusInPopup(selector, root) {
+      if (!selector) return;
+      const el = document.querySelector((root || '#range-popup') + ' ' + selector);
+      if (el && typeof el.focus === 'function') el.focus();
+    }
+
+    function renderRangePopup(focusSel) {
+      const popup = $('#range-popup');
+      if (!popup || !rangePending) return;
+      const left = rangeCursor;
+      const right = addMonths(left, 1);
+      const active = rangePending.active;
+      const presetsHtml = RANGE_PRESETS.map(p => {
+        const on = active === p.id;
+        return '<button type="button" class="range-preset' + (on ? ' active' : '') + '" data-preset="'
+          + p.id + '" aria-pressed="' + on + '">' + p.label + '</button>';
+      }).join('')
+        + '<button type="button" class="range-preset' + (active === 'custom' ? ' active' : '')
+        + '" data-preset="custom" aria-pressed="' + (active === 'custom') + '">Custom</button>';
+      popup.innerHTML = '<div class="range-popup-top">'
+        + '<div class="range-presets" role="group" aria-label="Pilihan periode cepat">' + presetsHtml + '</div>'
+        + '<div class="range-cal-wrap">'
+        + '<div class="range-cal-top">'
+        + '<button type="button" class="cal-nav" data-cal-nav="-1" aria-label="Bulan sebelumnya">' + ICON_BACK + '</button>'
+        + '<span class="range-hint">' + (rangePending.picking ? 'Pilih tanggal selesai' : 'Pilih tanggal mulai dan selesai') + '</span>'
+        + '<button type="button" class="cal-nav" data-cal-nav="1" aria-label="Bulan berikutnya">' + ICON_NEXT + '</button>'
+        + '</div>'
+        + '<div class="range-calendars">' + calendarMonth(left) + calendarMonth(right) + '</div>'
+        + '</div></div>'
+        + '<div class="range-foot"><span class="range-selected">Rentang: <strong>'
+        + escape(labelRentang(rangePending.from, rangePending.to)) + '</strong></span>'
+        + '<div class="range-actions">'
+        + '<button type="button" class="secondary" data-range-cancel="1">Batal</button>'
+        + '<button type="button" class="primary" data-range-apply="1">Terapkan</button>'
+        + '</div></div>';
+      popup.hidden = false;
+      const trigger = $('#range-trigger');
+      if (trigger) trigger.setAttribute('aria-expanded', 'true');
+      if (focusSel) focusInPopup(focusSel);
+    }
+
+    function openRangePopup() {
+      if (!filters.from || !filters.to) return;
+      rangeOpen = true;
+      rangePending = {
+        from: filters.from,
+        to: filters.to,
+        picking: false,
+        active: currentPresetId()
+      };
+      const anchor = rangePending.to || rangePending.from || C.today();
+      rangeCursor = addMonths(monthOf(anchor), -1);
+      renderRangePopup('.range-preset.active');
+    }
+
+    function closeRangePopup() {
+      rangeOpen = false;
+      rangePending = null;
+      rangeCursor = null;
+      const popup = $('#range-popup');
+      if (popup) popup.hidden = true;
+      const trigger = $('#range-trigger');
+      if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    }
+
+    function focusRangeTrigger() {
+      const trigger = $('#range-trigger');
+      if (trigger && typeof trigger.focus === 'function') trigger.focus();
+    }
+
+    function toggleRangePopup() {
+      if (rangeOpen) closeRangePopup();
+      else openRangePopup();
+    }
+
+    function pickRangeDay(day) {
+      if (!rangePending) return;
+      if (!rangePending.picking) {
+        rangePending.from = day;
+        rangePending.to = day;
+        rangePending.picking = true;
+      } else {
+        if (day < rangePending.from) {
+          rangePending.to = rangePending.from;
+          rangePending.from = day;
+        } else {
+          rangePending.to = day;
+        }
+        rangePending.picking = false;
+      }
+      rangePending.active = 'custom';
+      renderRangePopup('[data-day="' + day + '"]');
+    }
+
+    function shiftRangeMonth(delta) {
+      if (!rangePending || !rangeCursor) return;
+      rangeCursor = addMonths(rangeCursor, delta);
+      renderRangePopup('[data-cal-nav="' + delta + '"]');
+    }
+
+    function chooseRangePreset(id) {
+      if (!rangePending) return;
+      if (id === 'custom') {
+        rangePending.active = 'custom';
+        renderRangePopup('[data-day="' + (rangePending.from || rangePending.to || C.today()) + '"]');
+        return;
+      }
+      const r = presetRange(id);
+      filters = { ...filters, from: r.from, to: r.to };
+      closeRangePopup();
+      render();
+      focusRangeTrigger();
+    }
+
+    function applyRangeSelection() {
+      if (!rangePending || !rangePending.from || !rangePending.to) return;
+      const from = rangePending.from <= rangePending.to ? rangePending.from : rangePending.to;
+      const to = rangePending.from <= rangePending.to ? rangePending.to : rangePending.from;
+      filters = { ...filters, from, to };
+      closeRangePopup();
+      render();
+      focusRangeTrigger();
+    }
+
+    // Picker tanggal tunggal di wizard (gaya sama dengan picker periode).
+    function renderWizardDatePopup(focusSel) {
+      const popup = $('#wizard-date-popup');
+      if (!popup || !wizardDatePending) return;
+      popup.innerHTML = '<div class="range-cal-wrap">'
+        + '<div class="range-cal-top">'
+        + '<button type="button" class="cal-nav" data-cal-nav="-1" aria-label="Bulan sebelumnya">' + ICON_BACK + '</button>'
+        + '<span class="range-hint">Pilih tanggal live (WIB)</span>'
+        + '<button type="button" class="cal-nav" data-cal-nav="1" aria-label="Bulan berikutnya">' + ICON_NEXT + '</button>'
+        + '</div>'
+        + '<div class="range-calendars single-cal">'
+        + calendarMonth(wizardDateCursor, { from: wizardDatePending, to: wizardDatePending, disableAfter: C.today() })
+        + '</div></div>'
+        + '<div class="range-foot"><span class="range-selected">Tanggal: <strong>'
+        + escape(labelTanggal(wizardDatePending)) + '</strong></span>'
+        + '<div class="range-actions">'
+        + '<button type="button" class="secondary" data-range-cancel="1">Batal</button>'
+        + '<button type="button" class="primary" data-range-apply="1">Pilih</button>'
+        + '</div></div>';
+      popup.hidden = false;
+      const trigger = $('#wizard-date-trigger');
+      if (trigger) trigger.setAttribute('aria-expanded', 'true');
+      if (focusSel) focusInPopup(focusSel, '#wizard-date-popup');
+    }
+
+    function openWizardDatePopup() {
+      if (!d) return;
+      wizardDateOpen = true;
+      wizardDatePending = d.date || C.today();
+      wizardDateCursor = monthOf(wizardDatePending);
+      renderWizardDatePopup('[data-day="' + wizardDatePending + '"]');
+    }
+
+    function closeWizardDatePopup() {
+      wizardDateOpen = false;
+      wizardDatePending = null;
+      wizardDateCursor = null;
+      const popup = $('#wizard-date-popup');
+      if (popup) popup.hidden = true;
+      const trigger = $('#wizard-date-trigger');
+      if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    }
+
+    function focusWizardDateTrigger() {
+      const trigger = $('#wizard-date-trigger');
+      if (trigger && typeof trigger.focus === 'function') trigger.focus();
+    }
+
+    function toggleWizardDatePopup() {
+      if (wizardDateOpen) closeWizardDatePopup();
+      else openWizardDatePopup();
+    }
+
+    function pickWizardDateDay(day) {
+      if (!wizardDateOpen || day > C.today()) return;
+      wizardDatePending = day;
+      renderWizardDatePopup('[data-day="' + day + '"]');
+    }
+
+    function shiftWizardDateMonth(delta) {
+      if (!wizardDateOpen || !wizardDateCursor) return;
+      wizardDateCursor = addMonths(wizardDateCursor, delta);
+      renderWizardDatePopup('[data-cal-nav="' + delta + '"]');
+    }
+
+    function applyWizardDate() {
+      if (!wizardDateOpen || !wizardDatePending || !d || wizardDatePending > C.today()) return;
+      d.date = wizardDatePending;
+      saveDraft();
+      closeWizardDatePopup();
+      form();
+      focusWizardDateTrigger();
+    }
+
+    // Dropdown standar (Host & Platform) memakai bentuk/warna yang sama dengan trigger periode.
+    const DROPDOWN_OPTIONS = {
+      host: () => [['', 'Semua host'], ...C.HOSTS.map(h => [h, h])],
+      platform: () => [['', 'Semua platform'], ...C.PLATFORMS.map(p => [p, pname(p)])]
+    };
+    const dropdownMenuId = kind => kind === 'host' ? '#host-menu' : '#platform-menu';
+    const dropdownTriggerId = kind => kind === 'host' ? '#host-trigger' : '#platform-trigger';
+
+    function closeDropdown() {
+      if (!openDropdown) return;
+      const kind = openDropdown;
+      openDropdown = null;
+      const menu = $(dropdownMenuId(kind));
+      if (menu) menu.hidden = true;
+      const trigger = $(dropdownTriggerId(kind));
+      if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    }
+
+    function toggleDropdown(kind) {
+      if (openDropdown === kind) { closeDropdown(); return; }
+      closeDropdown();
+      openDropdown = kind;
+      const current = filters[kind] || '';
+      const menu = $(dropdownMenuId(kind));
+      if (menu) {
+        menu.innerHTML = DROPDOWN_OPTIONS[kind]().map(([value, optionLabel]) => {
+          const on = value === current;
+          return '<button type="button" class="dropdown-option' + (on ? ' active' : '')
+            + '" role="option" data-dropdown-field="' + kind + '" data-dropdown-option="' + escape(value)
+            + '" aria-selected="' + on + '"><span>' + escape(optionLabel) + '</span>'
+            + (on ? ICON_CHECK : '') + '</button>';
+        }).join('');
+        menu.hidden = false;
+      }
+      const trigger = $(dropdownTriggerId(kind));
+      if (trigger) trigger.setAttribute('aria-expanded', 'true');
+    }
+
+    function closeDropdownFocusTrigger() {
+      if (!openDropdown) return;
+      const kind = openDropdown;
+      closeDropdown();
+      const trigger = $(dropdownTriggerId(kind));
+      if (trigger && typeof trigger.focus === 'function') trigger.focus();
+    }
+
+    function chooseDropdownOption(kind, value) {
+      filters[kind] = value;
+      closeDropdown();
+      render();
+      const trigger = $(dropdownTriggerId(kind));
+      if (trigger && typeof trigger.focus === 'function') trigger.focus();
+    }
+
+    const all = () => demo ? C.sample() : rows;
+    const filtered = () => C.filter(all(), filters);
+    const pname = p => p === 'tiktok' ? 'TikTok' : 'Shopee';
+    const money = C.rupiah;
+    const fmt = C.fmt;
+
+    function scrollTop() {
+      const sc = document.querySelector('.tool-main');
+      if (sc) sc.scrollTop = 0;
+    }
+
+    function toast(t) {
+      const el = $('#toast');
+      if (!el) return;
+      el.textContent = t;
+      el.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), 4500);
+    }
+
+    const heading = (title, sub, button = '') => '<div class="heading"><div><h1>' + title + '</h1><p>' + sub + '</p></div>'
+      + (button ? '<div class="actions">' + button + '</div>' : '') + '</div>';
+
+    const notice = () => {
+      if (demo) return '<div class="notice">Data contoh sintetis · hanya untuk melihat dashboard. Tidak tercampur dengan laporan asli.</div>';
+      if (dbStatus === 'error') {
+        return '<div class="notice notice-error">' + escape(dbError || 'Gagal memuat laporan dari Supabase.')
+          + ' <button type="button" class="linkbtn" id="db-retry">Coba lagi</button></div>';
+      }
+      if (dbStatus === 'loading') return '<div class="notice">Memuat laporan dari Supabase...</div>';
+      return '';
+    };
+
+    function nav(next) {
+      if (next === 'form' && demo) {
+        toast('Keluar dari data contoh untuk mengisi laporan.');
+        return;
+      }
+      page = next;
+      if (next === 'form' && !d) {
+        const saved = read(DRAFT, null);
+        d = saved && saved.data ? saved.data : C.draft();
+        step = Math.max(0, Math.min(4, Number(saved && saved.step) || 0));
+      }
+      render();
+      scrollTop();
+    }
+
+    function filterUI() {
+      const presetId = currentPresetId();
+      const preset = RANGE_PRESETS.find(p => p.id === presetId);
+      const rangeName = preset ? preset.label : 'Custom';
+      const rangeText = labelRentang(filters.from, filters.to);
+      return '<div class="card filters no-print">'
+        + '<div class="field range-picker">Periode'
+        + '<button type="button" class="range-trigger" id="range-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="range-popup">'
+        + ICON_CALENDAR
+        + '<span class="range-trigger-text"><span class="range-trigger-label">' + escape(rangeName)
+        + '</span><small>' + escape(rangeText) + '</small></span>'
+        + ICON_CHEVRON
+        + '</button>'
+        + '<div class="range-popup" id="range-popup" role="dialog" aria-label="Pilih rentang tanggal" hidden></div>'
+        + '</div>'
+        + '<div class="field dropdown-picker">Host'
+        + '<button type="button" class="range-trigger dropdown-trigger" id="host-trigger" data-dropdown-trigger="host" aria-haspopup="listbox" aria-expanded="false" aria-controls="host-menu">'
+        + '<span class="range-trigger-text"><span class="range-trigger-label">' + escape(filters.host || 'Semua host') + '</span></span>'
+        + ICON_CHEVRON
+        + '</button>'
+        + '<div class="range-popup dropdown-menu" id="host-menu" role="listbox" aria-label="Pilih host" hidden></div>'
+        + '</div>'
+        + '<div class="field dropdown-picker">Platform'
+        + '<button type="button" class="range-trigger dropdown-trigger" id="platform-trigger" data-dropdown-trigger="platform" aria-haspopup="listbox" aria-expanded="false" aria-controls="platform-menu">'
+        + '<span class="range-trigger-text"><span class="range-trigger-label">' + escape(filters.platform ? pname(filters.platform) : 'Semua platform') + '</span></span>'
+        + ICON_CHEVRON
+        + '</button>'
+        + '<div class="range-popup dropdown-menu" id="platform-menu" role="listbox" aria-label="Pilih platform" hidden></div>'
+        + '</div>'
+        + '<button type="button" class="secondary smallbutton" id="reset">Reset</button></div>';
+    }
+
+    function kpi(label, val, sub) {
+      return '<div class="card kpi"><div class="label">' + label + '</div><strong>' + val + '</strong><small>' + sub + '</small></div>';
+    }
+
+    function trend(r) {
+      const dates = [...new Set(r.map(x => x.date))].sort().slice(-14);
+      if (!dates.length) return '<div class="empty">Belum ada sesi dalam periode ini.</div>';
+      const data = dates.map(date => ({
+        date,
+        ...Object.fromEntries(C.PLATFORMS.map(p => [
+          p,
+          filters.platform && filters.platform !== p ? null : C.stats(r.filter(x => x.date === date), p).sales
+        ]))
+      }));
+      const max = Math.max(1, ...data.flatMap(x => C.PLATFORMS.map(p => x[p] || 0)));
+      if (!data.some(x => C.PLATFORMS.some(p => x[p] !== null))) return '<div class="empty">Nominal penjualan belum dilaporkan.</div>';
+      return '<div class="bars" role="img" aria-label="Grafik penjualan per tanggal">'
+        + data.map(x => '<div class="day">' + C.PLATFORMS.filter(p => x[p] !== null).map(p => {
+          const title = escape(x.date + ' · ' + pname(p) + ' · ' + money(x[p]));
+          return '<div class="bar ' + (p === 'tiktok' ? 'tt' : 'sp') + '" style="height:'
+            + Math.max(x[p] > 0 ? 2 : 0, x[p] / max * 100) + '%" title="' + title + '"></div>';
+        }).join('') + '</div>').join('') + '</div>'
+        + '<div class="xlabels">' + data.map((x, i) => '<span>'
+          + ((data.length <= 7 || i % 2 === 0) ? x.date.slice(8) + '/' + x.date.slice(5, 7) : '')
+          + '</span>').join('') + '</div>'
+        + '<div class="legend"><span><i class="dot tt"></i>TikTok</span><span><i class="dot sp"></i>Shopee</span></div>';
+    }
+
+    function platforms(r) {
+      const list = C.PLATFORMS
+        .filter(p => !filters.platform || p === filters.platform)
+        .map(p => ({ p, ...C.stats(r.filter(x => x[p]), p) }));
+      const max = Math.max(1, ...list.map(x => x.sales || 0));
+      return list.map(x => '<div class="platform-card"><div class="line"><strong><i class="dot '
+        + (x.p === 'tiktok' ? 'tt' : 'sp') + '"></i>' + pname(x.p) + '</strong><strong>'
+        + money(x.sales) + '</strong></div><div class="track"><i class="fill ' + (x.p === 'tiktok' ? 'tt' : 'sp')
+        + '" style="width:' + ((x.sales || 0) / max * 100) + '%"></i></div><div class="host-stats"><span>'
+        + x.sessions + ' sesi</span><span>' + fmt(x.viewers) + ' penonton</span><span>'
+        + fmt(x.units) + ' produk</span></div></div>').join('');
+    }
+
+    function comparison(r) {
+      return C.HOSTS.map((h, i) => {
+        const s = C.stats(r.filter(x => x.host === h), filters.platform);
+        return '<div class="host-card"><div class="team"><span class="avatar ' + (i ? 'a' : 'c') + '">' + h[0]
+          + '</span><div>' + h + '<small>' + s.sessions + ' sesi · ' + C.duration(s.duration)
+          + '</small></div></div><small class="muted">Penjualan tercatat</small><strong class="big">'
+          + money(s.sales) + '</strong><div class="host-stats"><span>' + fmt(s.viewers) + ' penonton</span><span>'
+          + fmt(s.units) + ' produk</span></div><div class="host-stats"><span>Rp/jam: '
+          + (s.sales === null || !s.duration ? '—' : money(Math.round(s.sales * 3600 / s.duration)))
+          + '</span></div></div>';
+      }).join('');
+    }
+
+    function table(r) {
+      if (!r.length) return '<div class="empty">Belum ada laporan yang sesuai.</div>';
+      return '<div class="table-wrap"><table><thead><tr><th scope="col">Tanggal / jam</th><th scope="col">Host</th><th scope="col">Durasi</th><th scope="col">Platform</th><th scope="col">Penonton</th><th scope="col">Penjualan</th><th scope="col">Aksi</th></tr></thead><tbody>'
+        + r.map(x => {
+          const s = C.stats([x], filters.platform);
+          return '<tr><td>' + escape(x.date) + '<br><small class="muted">' + escape(x.start) + '</small></td><td>'
+            + escape(x.host) + '</td><td>' + C.duration(x.duration_seconds) + '</td><td>'
+            + C.PLATFORMS.filter(p => x[p]).map(pname).join(' + ') + '</td><td>' + fmt(s.viewers) + '</td><td>'
+            + money(s.sales) + '</td><td><button type="button" class="linkbtn" data-detail="' + escape(x.id)
+            + '">Detail</button>' + (demo ? '' : '<button type="button" class="linkbtn" data-edit="' + escape(x.id)
+            + '">Edit</button>') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+
+    function dashboard() {
+      const r = filtered();
+      const s = C.stats(r, filters.platform);
+      const feedback = r.filter(x => x.feedback);
+      main.innerHTML = '<div class="dash">'
+        + heading('Ringkasan Host Live', 'Pantau aktivitas dan hasil live commerce Supersub.',
+          '<button type="button" class="primary cta-primary" data-nav="form">' + ICON_PLUS + 'Isi laporan</button>')
+        + notice() + filterUI()
+        + '<div class="kpis">'
+        + kpi('Total sesi live', fmt(s.sessions), 'Durasi ' + C.duration(s.duration))
+        + kpi('Total penjualan', money(s.sales), s.counts.sales + '/' + s.platformSessions + ' data platform terisi')
+        + kpi('Total penonton', fmt(s.viewers), 'Akumulasi penonton per sesi')
+        + kpi('Produk terjual', fmt(s.units), s.counts.units + '/' + s.platformSessions + ' data platform terisi')
+        + '</div>'
+        + '<div class="dash-grid">'
+        + '<div class="card col-7"><div class="section-head"><h2>Tren penjualan</h2><span class="muted">14 tanggal terakhir</span></div>'
+        + trend(r) + '</div>'
+        + '<div class="card col-5"><div class="section-head"><h2>Per platform</h2></div>' + platforms(r) + '</div>'
+        + '<div class="card col-4"><div class="section-head"><h2>Performa host</h2></div><div class="compare">'
+        + comparison(r) + '</div></div>'
+        + '<div class="card col-4"><div class="section-head"><h2>Interaksi</h2></div><div class="metric-grid">'
+        + ['likes', 'comments', 'shares', 'followers'].map(k => '<div><span class="muted">' + C.METRICS[k]
+          + '</span><strong>' + fmt(s[k]) + '</strong><small class="muted">' + s.counts[k] + '/'
+          + s.platformSessions + ' terisi</small></div>').join('') + '</div></div>'
+        + '<div class="card col-4 col-feedback"><div class="section-head"><h2>Kendala terbaru</h2></div>'
+        + (feedback.length
+          ? '<div class="feedback-list">' + feedback.slice(0, 4).map(x => '<div class="review-block feedback-item"><small class="muted">'
+            + escape(x.host) + ' · ' + escape(x.date) + '</small><p class="feedback">' + escape(x.feedback) + '</p></div>').join('') + '</div>'
+          : '<div class="empty">Tidak ada kendala tercatat.</div>')
+        + '</div>'
+        + '<div class="card col-12"><div class="section-head"><h2>Laporan terbaru</h2>'
+        + '<button type="button" class="linkbtn" data-nav="reports">Lihat semua</button></div>'
+        + table(r.slice(0, 5)) + '</div>'
+        + '</div></div>';
+    }
+
+    function reports() {
+      const r = filtered();
+      main.innerHTML = heading('Riwayat laporan', 'Telusuri, periksa, dan ekspor laporan tiap sesi.',
+        '<div class="button-row"><button type="button" id="export" class="secondary" ' + (!r.length ? 'disabled' : '')
+        + '>Ekspor CSV</button><button type="button" class="primary cta-primary" data-nav="form">' + ICON_PLUS + 'Isi laporan</button></div>')
+        + notice() + filterUI()
+        + '<div class="card"><div class="section-head"><h2>' + r.length + ' laporan</h2>'
+        + '<button type="button" id="print" class="linkbtn">Cetak / PDF</button></div>' + table(r) + '</div>';
+    }
+
+    function field(label, key, type = 'text', value = '', extra = '') {
+      return '<label class="field">' + label + '<input data-field="' + key + '" type="' + type + '" value="'
+        + escape(value) + '" ' + extra + '></label>';
+    }
+
+    function review(r) {
+      return '<div class="review"><div class="review-block"><h3>Identitas sesi</h3><dl><dt>Host</dt><dd>'
+        + escape(r.host) + '</dd><dt>Tanggal / jam</dt><dd>' + escape(r.date) + ' · ' + escape(r.start)
+        + '</dd><dt>Durasi</dt><dd>' + C.duration(r.duration_seconds) + '</dd></dl></div>'
+        + C.PLATFORMS.map(p => '<div class="review-block"><h3>' + pname(p) + '</h3>'
+          + (r[p] ? '<dl>' + Object.keys(C.METRICS).map(k => '<dt>' + C.METRICS[k] + '</dt><dd>'
+            + (k === 'sales' ? money(r[p][k]) : fmt(r[p][k])) + '</dd>').join('') + '</dl>'
+            : '<p class="muted">Tidak live di platform ini.</p>') + '</div>').join('')
+        + '<div class="review-block"><h3>Kendala</h3><p class="feedback">' + escape(r.feedback || 'Tidak diisi') + '</p></div></div>';
+    }
+
+    const labels = ['Identitas', 'TikTok', 'Shopee', 'Kendala', 'Review'];
+
+    function form() {
+      if (wizardDateOpen) closeWizardDatePopup();
+      let body = '';
+      if (step === 0) {
+        body = '<h2>Identitas sesi</h2><p>Isi data sesi live. Jika ada dua sesi sehari, buat laporan terpisah.</p><div class="fields">'
+          + '<div class="wide field">Nama host *<div class="host-choice">'
+          + C.HOSTS.map((h, i) => '<button type="button" class="choice ' + (d.host === h ? 'selected' : '')
+            + '" data-host="' + h + '" aria-pressed="' + (d.host === h) + '"><span class="avatar ' + (i ? 'a' : 'c')
+            + '">' + h[0] + '</span>' + h + '</button>').join('') + '</div></div>'
+          + '<div class="field date-picker-field">Tanggal live *'
+          + '<button type="button" class="range-trigger" id="wizard-date-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="wizard-date-popup">'
+          + ICON_CALENDAR
+          + '<span class="range-trigger-text"><span class="range-trigger-label">'
+          + escape(d.date ? labelTanggal(d.date) : 'Pilih tanggal')
+          + '</span><small>WIB</small></span>'
+          + ICON_CHEVRON
+          + '</button>'
+          + '<div class="range-popup single-popup" id="wizard-date-popup" role="dialog" aria-label="Pilih tanggal live" hidden></div>'
+          + '</div>'
+          + field('Jam mulai * (WIB)', 'start', 'time', d.start)
+          + '<div class="wide"><h3>Durasi live *</h3><div class="fields duration-fields">'
+          + field('Jam', 'hours', 'number', d.hours, 'min="0" max="24" step="1" inputmode="numeric"')
+          + field('Menit', 'minutes', 'number', d.minutes, 'min="0" max="59" step="1" inputmode="numeric"')
+          + field('Detik', 'seconds', 'number', d.seconds, 'min="0" max="59" step="1" inputmode="numeric"')
+          + '</div></div></div>';
+      } else if (step === 1 || step === 2) {
+        const p = C.PLATFORMS[step - 1];
+        body = '<h2>Detail live — ' + pname(p) + '</h2><p>Masukkan angka dari ringkasan live. Kosongkan metrik yang tidak tersedia; 0 berarti benar-benar nol.</p>'
+          + '<label class="check"><input type="checkbox" id="platform-active" ' + (d[p].active ? 'checked' : '')
+          + '> Live di ' + pname(p) + '</label>'
+          + (d[p].active
+            ? '<div class="fields">' + Object.entries(C.METRICS).map(([k, l]) => field(
+                l + (k === 'viewers' ? ' *' : ''), p + '.' + k, 'number', d[p][k],
+                'min="0" max="999999999999" step="1" inputmode="numeric" placeholder="'
+                + (k === 'sales' ? 'Contoh: 186000' : 'Masukkan angka') + '"'
+              )).join('') + '</div>'
+            : '<div class="empty">Platform dilewati. Data tidak dihitung sebagai nol.</div>');
+      } else if (step === 3) {
+        body = '<h2>Feedback recap</h2><p>Catat hambatan atau informasi yang perlu ditindaklanjuti.</p>'
+          + '<label class="field">Ada kendala saat live hari ini? (opsional)<textarea maxlength="4000" data-field="feedback" placeholder="Contoh: koneksi tidak stabil, stok kosong, pertanyaan pelanggan...">'
+          + escape(d.feedback) + '</textarea></label>';
+      } else {
+        body = '<h2>Periksa sebelum simpan</h2><p>Pastikan angka dan identitas sesi sudah sesuai.</p>' + review(C.normalize(d));
+      }
+
+      main.innerHTML = '<div class="form-shell">'
+        + heading(d.created_at ? 'Edit laporan' : 'Isi laporan harian', 'Langkah ' + (step + 1) + ' dari 5',
+          '<button type="button" class="secondary" id="cancel">Simpan draf &amp; keluar</button>')
+        + '<div class="steps">' + labels.map((l, i) => '<div class="step '
+          + (i === step ? 'current' : i < step ? 'done' : '') + '"' + (i === step ? ' aria-current="step"' : '')
+          + '><i></i>' + (i + 1) + '. ' + l + '</div>').join('') + '</div>'
+        + '<div class="card form-card">' + body + '<div id="error" class="error" role="alert"></div>'
+        + '<div class="form-footer"><button type="button" class="secondary" id="back" ' + (step === 0 ? 'disabled' : '')
+        + '>' + ICON_BACK + 'Kembali</button><button type="button" class="primary" id="next">'
+        + (step === 4 ? 'Simpan laporan' : 'Lanjut' + ICON_NEXT) + '</button></div></div>'
+        + '<div class="form-footer draft-footer"><span class="muted">Draf disimpan otomatis di browser.</span>'
+        + '<button type="button" class="linkbtn" id="discard">Buang draf</button></div></div>';
+    }
+
+    function saveDraft() {
+      if (d && !write(DRAFT, { data: d, step })) {
+        toast('Draf tidak dapat disimpan. Penyimpanan browser penuh atau diblokir.');
+      }
+    }
+
+    function showError(t) {
+      const e = $('#error');
+      if (!e) return;
+      e.textContent = t;
+      e.classList.add('show');
+    }
+
+    async function next() {
+      if (saving) return;
+      const err = C.validate(d, step);
+      if (err) { showError(err); return; }
+      if (step < 4) {
+        step++;
+        saveDraft();
+        form();
+        scrollTop();
+        return;
+      }
+      const r = C.normalize(d);
+      if (C.duplicate(rows, r)) {
+        showError('Laporan dengan host, tanggal, dan jam mulai yang sama sudah ada. Edit laporan tersebut dari riwayat.');
+        return;
+      }
+      const isEdit = rows.some(x => x.id === r.id);
+      const expectedUpdatedAt = isEdit && d.updated_at ? d.updated_at : '';
+      saving = true;
+      const btn = $('#next');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'Menyimpan...';
+        btn.setAttribute('aria-busy', 'true');
+      }
+      try {
+        const saved = await saveReportToDb(r, isEdit, expectedUpdatedAt);
+        rows = [...rows.filter(x => x.id !== saved.id && x.id !== r.id), saved];
+        d = null;
+        step = 0;
+        try { localStorage.removeItem(DRAFT); }
+        catch (removeErr) { console.warn('Host Live: gagal menghapus draf lokal', removeErr); }
+        filters = { from: C.dateShift(C.today(), -29), to: C.today(), host: '', platform: '' };
+        if (saved.date < filters.from) filters.from = saved.date;
+        dbStatus = 'ready';
+        dbError = '';
+        nav('reports');
+        toast('Laporan berhasil disimpan ke database.');
+      } catch (saveErr) {
+        console.error('Host Live: gagal menyimpan laporan ke Supabase', saveErr);
+        showError(dbErrorMessage(saveErr, 'Gagal menyimpan ke database Supabase. Periksa koneksi lalu coba lagi. Draf tetap tersedia.'));
+      } finally {
+        saving = false;
+        if (page === 'form' && step === 4) {
+          const b = $('#next');
+          if (b) {
+            b.disabled = false;
+            b.textContent = 'Simpan laporan';
+            b.removeAttribute('aria-busy');
+          }
+        }
+      }
+    }
+
+    function askConfirm(message, onYesAction, yesLabel) {
+      pendingConfirm = onYesAction;
+      const msg = $('#confirm-message');
+      if (msg) msg.textContent = message;
+      const yes = $('#confirm-yes');
+      if (yes) yes.textContent = yesLabel || 'Ya, lanjutkan';
+      const dlg = $('#confirm');
+      if (dlg && typeof dlg.showModal === 'function') dlg.showModal();
+    }
+
+    function closeConfirm() {
+      pendingConfirm = null;
+      const dlg = $('#confirm');
+      if (dlg && typeof dlg.close === 'function') dlg.close();
+    }
+
+    function startEdit(r) {
+      d = C.toDraft(r);
+      step = 0;
+      saveDraft();
+      nav('form');
+    }
+
+    function render() {
+      if (rangeOpen) { rangeOpen = false; rangePending = null; rangeCursor = null; }
+      if (wizardDateOpen) { wizardDateOpen = false; wizardDatePending = null; wizardDateCursor = null; }
+      if (openDropdown) openDropdown = null;
+      document.querySelectorAll('.tabs [data-nav]').forEach(el => {
+        const on = el.dataset.nav === page;
+        el.classList.toggle('active', on);
+        el.setAttribute('aria-current', on ? 'page' : 'false');
+      });
+      const mode = $('#mode');
+      if (mode) {
+        mode.textContent = demo ? 'Data contoh'
+          : dbStatus === 'ready' ? 'Supabase online'
+          : dbStatus === 'loading' ? 'Memuat data...'
+          : 'Database terputus';
+        mode.classList.toggle('demo', demo);
+        mode.classList.toggle('offline', !demo && dbStatus === 'error');
+      }
+      const demoBtn = $('#demo');
+      if (demoBtn) demoBtn.textContent = demo ? 'Keluar contoh' : 'Data contoh';
+      ({ dashboard, reports, form })[page]();
+    }
+
+    document.addEventListener('click', e => {
+      const target = e.target;
+      const closestOf = sel => target && typeof target.closest === 'function' ? target.closest(sel) : null;
+      if (rangeOpen && !closestOf('.range-picker')) closeRangePopup();
+      if (wizardDateOpen && !closestOf('.date-picker-field')) closeWizardDatePopup();
+      if (openDropdown && !closestOf('.dropdown-picker')) closeDropdown();
+      const b = target && typeof target.closest === 'function' ? target.closest('button') : null;
+      if (!b) {
+        if (target && target.id === 'detail' && typeof target.close === 'function') target.close();
+        else if (target && target.id === 'confirm' && typeof target.close === 'function') closeConfirm();
+        return;
+      }
+      if (b.id === 'db-retry') { loadReports(); return; }
+      if (b.id === 'range-trigger') { toggleRangePopup(); return; }
+      if (b.id === 'wizard-date-trigger') { toggleWizardDatePopup(); return; }
+      if (b.dataset.dropdownTrigger) { toggleDropdown(b.dataset.dropdownTrigger); return; }
+      if (b.dataset.dropdownField) {
+        chooseDropdownOption(b.dataset.dropdownField, b.dataset.dropdownOption || '');
+        return;
+      }
+      if (b.dataset.preset) { chooseRangePreset(b.dataset.preset); return; }
+      if (b.dataset.calNav) {
+        const delta = Number(b.dataset.calNav);
+        if (wizardDateOpen) shiftWizardDateMonth(delta);
+        else shiftRangeMonth(delta);
+        return;
+      }
+      if (b.dataset.day) {
+        if (wizardDateOpen) pickWizardDateDay(b.dataset.day);
+        else pickRangeDay(b.dataset.day);
+        return;
+      }
+      if (b.dataset.rangeApply) {
+        if (wizardDateOpen) applyWizardDate();
+        else applyRangeSelection();
+        return;
+      }
+      if (b.dataset.rangeCancel) {
+        if (wizardDateOpen) { closeWizardDatePopup(); focusWizardDateTrigger(); }
+        else { closeRangePopup(); focusRangeTrigger(); }
+        return;
+      }
+      if (b.dataset.nav) { nav(b.dataset.nav); return; }
+      if (b.dataset.host) {
+        d.host = b.dataset.host;
+        saveDraft();
+        form();
+        return;
+      }
+      if (b.dataset.detail) {
+        const r = all().find(x => x.id === b.dataset.detail);
+        if (r) {
+          const body = $('#detail-body');
+          if (body) body.innerHTML = '<h2 id="detail-title">Detail laporan</h2><div class="detail-gap"></div>' + review(r);
+          const dlg = $('#detail');
+          if (dlg && typeof dlg.showModal === 'function') dlg.showModal();
+        }
+        return;
+      }
+      if (b.dataset.edit) {
+        const r = rows.find(x => x.id === b.dataset.edit);
+        if (!r) return;
+        if (d) {
+          askConfirm('Ganti draf yang belum disimpan dengan laporan ini?', () => startEdit(r), 'Ya, ganti draf');
+          return;
+        }
+        startEdit(r);
+        return;
+      }
+      switch (b.id) {
+        case 'demo':
+          demo = !demo;
+          if (page === 'form') {
+            saveDraft();
+            page = 'dashboard';
+          }
+          render();
+          break;
+        case 'reset':
+          filters = { from: C.dateShift(C.today(), -29), to: C.today(), host: '', platform: '' };
+          render();
+          break;
+        case 'cancel':
+          saveDraft();
+          nav('dashboard');
+          break;
+        case 'discard':
+          askConfirm('Buang draf ini? Laporan tersimpan tidak akan dihapus.', () => {
+            d = null;
+            step = 0;
+            try { localStorage.removeItem(DRAFT); }
+            catch (err) { console.warn('Host Live: gagal menghapus draf lokal', err); }
+            nav('dashboard');
+          }, 'Buang draf');
+          break;
+        case 'back':
+          if (step > 0) { step--; saveDraft(); form(); scrollTop(); }
+          break;
+        case 'next':
+          next();
+          break;
+        case 'close-detail': {
+          const dlg = $('#detail');
+          if (dlg && typeof dlg.close === 'function') dlg.close();
+          break;
+        }
+        case 'confirm-yes': {
+          const fn = pendingConfirm;
+          pendingConfirm = null;
+          const dlg = $('#confirm');
+          if (dlg && typeof dlg.close === 'function') dlg.close();
+          if (fn) fn();
+          break;
+        }
+        case 'confirm-no':
+          closeConfirm();
+          break;
+        case 'print':
+          window.print();
+          break;
+        case 'export': {
+          const blob = new Blob([C.csv(filtered())], { type: 'text/csv;charset=utf-8' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = (demo ? 'CONTOH-' : '') + 'laporan-host-live-' + C.today() + '.csv';
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+          break;
+        }
+      }
+    });
+
+    document.addEventListener('input', e => {
+      const k = e.target && e.target.dataset ? e.target.dataset.field : '';
+      if (!k || !d) return;
+      const [p, m] = k.split('.');
+      if (m) d[p][m] = e.target.value;
+      else d[p] = e.target.value;
+      saveDraft();
+      const err = $('#error');
+      if (err) err.classList.remove('show');
+    });
+
+    document.addEventListener('change', e => {
+      const k = e.target.id;
+      if (k === 'platform-active') {
+        d[C.PLATFORMS[step - 1]].active = e.target.checked;
+        saveDraft();
+        form();
+        return;
+      }
+    });
+
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      if (rangeOpen) { closeRangePopup(); focusRangeTrigger(); }
+      else if (wizardDateOpen) { closeWizardDatePopup(); focusWizardDateTrigger(); }
+      else if (openDropdown) closeDropdownFocusTrigger();
+    });
+
+    window.addEventListener('focus', () => {
+      if (demo || dbStatus === 'loading' || saving) return;
+      if (page === 'form' || rangeOpen || openDropdown) return;
+      if (Date.now() - lastLoadAt < 5000) return;
+      loadReports(false);
+    });
+
+    render();
+    loadReports(false);
+  </script>
+</body>
+</html>
