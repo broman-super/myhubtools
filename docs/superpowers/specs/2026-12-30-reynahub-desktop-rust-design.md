@@ -7,7 +7,7 @@ Status: keputusan diambil sendiri atas permintaan user ("lanjutkan bertahap di b
 Aplikasi desktop Windows Rust (Dioxus desktop 0.7, UI murni Rust) untuk **seluruh ReynaHub** — hub + 15 tool — hidup berdampingan dengan web yang tetap React/Vite di `Productive/Project_develop` (tidak diubah). Data/endpoint tetap sama; tidak ada migrasi backend.
 
 ## Pendekatan
-Crate baru `Productive/reynahub-desktop/` (biner `reynahub-desktop.exe`), terpisah dari `rnd-roadmap-desktop` (yang sudah jadi dan tetap dipertahankan).
+Crate baru `Productive/reynahub-desktop/` (biner `reynahub-desktop.exe`) berisi shell hub dan seluruh tool, termasuk RND Roadmap (implementasi standalone awal tidak dipertahankan).
 - Shell: sidebar 4 grup (analitik, operasional, dokumen, tim) + kartu tool di beranda + pencarian + toggle tema (mist/biru, Inter, dark/light).
 - Tool dikerjakan bergelombang; tiap gelombang harus bisa dikompilasi, dites, dan dipakai. Placeholder "Belum diimplementasikan" untuk tool yang belum selesai.
 - Tiap tool Core: fungsi utama harian; fitur lanjutan yang bergantung browser (cetak PDF native, upload storage, share link, Office WASM) boleh disederhanakan dengan jalur yang jujur (export HTML lalu buka di browser untuk cetak) dan dicatat di README.
@@ -24,7 +24,7 @@ Crate baru `Productive/reynahub-desktop/` (biner `reynahub-desktop.exe`), terpis
 8. **Pendataan Paket** — scan resi, cek duplikat, simpan ke Supabase, daftar & hapus.
 9. **Activity Tracker** — login GAS, input aktivitas, riwayat.
 10. **SPPD Toolbox** — daftar event SPPD + detail/checklist ringkas (data lokal/GAS sesuai yang memungkinkan).
-11. **RND Roadmap** — Core CRUD seperti `rnd-roadmap-desktop` (baca/tulis `rnd_roadmap`, dashboard/detail/milestone/checklist/timeline).
+11. **RND Roadmap** - Core CRUD RND (baca/tulis `rnd_roadmap`, dashboard/detail/milestone/checklist/timeline) terintegrasi di hub.
 12. **Analytic Dashboard** — baca RPC `rekap_dashboard` (rentang tanggal), KPI + ringkasan produk/kategori (read-only).
 13. **NWB Analytics** — gerbang password + baca workspace via Edge Function `nwb-api`, ringkasan KPI/daftar (read-only core).
 14. **TaskSpace (Planner)** — baca kalender GAS (`getCalendarData`), daftar task/event/reminder + tambah/hapus task sederhana.

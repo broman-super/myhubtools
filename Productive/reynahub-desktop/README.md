@@ -205,7 +205,7 @@ tips, dan catatan desain. Tanpa backend.
   backend hanya insert (tanpa policy delete client).
 
 ### RND Roadmap Tracker
-- Logika dan UI dipindahkan dari crate `Productive/rnd-roadmap-desktop` ke
+- Logika dan UI RND dipindahkan dari implementasi awal (dulu crate standalone, kini dihapus) ke
   `src/tools/rnd/` (model, tree, api, state, timeline, ui) tanpa mengubah backend:
   baca Supabase `rnd_roadmap`, tulis baris dirty lewat bridge GAS `action: "sync"` dengan
   token tim; field asing (`evaluations`, `photoUrl`, `history`, `autoStatus`, dll.) tetap
