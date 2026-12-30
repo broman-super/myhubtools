@@ -447,6 +447,255 @@ pub fn format_delta(current: f64, previous: f64) -> String {
 }
 
 // ---------------------------------------------------------------------------
+// Helper grafik (murni, diuji unit test)
+// ---------------------------------------------------------------------------
+
+pub const CHART_COLORS: [&str; 8] = [
+    "var(--chart-1)",
+    "var(--chart-2)",
+    "var(--chart-3)",
+    "var(--chart-4)",
+    "var(--chart-5)",
+    "var(--chart-6)",
+    "var(--chart-7)",
+    "var(--chart-8)",
+];
+
+pub fn chart_color(index: usize) -> &'static str {
+    CHART_COLORS[index % CHART_COLORS.len()]
+}
+
+/// Nada delta pembanding: `up` (membaik), `down` (memburuk), atau `flat`.
+pub fn delta_tone(current: f64, previous: f64, higher_is_better: bool) -> &'static str {
+    if !current.is_finite() || !previous.is_finite() {
+        return "flat";
+    }
+    if previous == 0.0 {
+        if current == 0.0 {
+            return "flat";
+        }
+        let up = current > 0.0;
+        return if up == higher_is_better { "up" } else { "down" };
+    }
+    let diff = current - previous;
+    if diff == 0.0 {
+        return "flat";
+    }
+    let up = diff > 0.0;
+    if up == higher_is_better { "up" } else { "down" }
+}
+
+/// Format rupiah ringkas untuk label sumbu grafik (mis. `Rp 1,2 jt`).
+pub fn format_rp_compact(value: f64) -> String {
+    if !value.is_finite() {
+        return "Rp 0".to_string();
+    }
+    let a = value.abs();
+    if a < 1000.0 {
+        return format_rp(value);
+    }
+    let sign = if value < 0.0 { "-" } else { "" };
+    let (scaled, unit) = if a >= 1e12 {
+        (a / 1e12, "T")
+    } else if a >= 1e9 {
+        (a / 1e9, "M")
+    } else if a >= 1e6 {
+        (a / 1e6, "jt")
+    } else {
+        (a / 1e3, "rb")
+    };
+    let text = if scaled >= 100.0 {
+        format!("{scaled:.0}")
+    } else {
+        format!("{scaled:.1}").replace('.', ",")
+    };
+    format!("{sign}Rp {text} {unit}")
+}
+
+/// Koordinat garis tren periode berjalan dan pembanding dalam viewBox SVG.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TrendGeometry {
+    pub current: Vec<(f64, f64)>,
+    pub previous: Vec<(f64, f64)>,
+    pub max_value: f64,
+    pub plot_left: f64,
+    pub plot_right: f64,
+    pub plot_top: f64,
+    pub plot_bottom: f64,
+}
+
+pub fn trend_geometry(points: &[TrendPoint], width: f64, height: f64) -> TrendGeometry {
+    let width = width.max(1.0);
+    let height = height.max(1.0);
+    let plot_left = 64.0_f64.min(width * 0.25);
+    let plot_right = (width - 12.0).max(plot_left + 1.0);
+    let plot_top = 14.0_f64.min(height * 0.2);
+    let plot_bottom = (height - 26.0).max(plot_top + 1.0);
+    let max_value = points
+        .iter()
+        .map(|p| p.sales.max(p.sales_lalu))
+        .filter(|v| v.is_finite())
+        .map(|v| v.max(0.0))
+        .fold(0.0_f64, f64::max);
+    let max_value = if max_value > 0.0 { max_value } else { 1.0 };
+    let n = points.len();
+    let x_at = |i: usize| -> f64 {
+        if n <= 1 {
+            plot_left + (plot_right - plot_left) / 2.0
+        } else {
+            plot_left + (plot_right - plot_left) * i as f64 / (n - 1) as f64
+        }
+    };
+    let y_at = |v: f64| -> f64 {
+        let ratio = if v.is_finite() { (v.max(0.0) / max_value).clamp(0.0, 1.0) } else { 0.0 };
+        plot_bottom - ratio * (plot_bottom - plot_top)
+    };
+    let current = points
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (x_at(i), y_at(p.sales)))
+        .collect();
+    let previous = points
+        .iter()
+        .enumerate()
+        .map(|(i, p)| (x_at(i), y_at(p.sales_lalu)))
+        .collect();
+    TrendGeometry {
+        current,
+        previous,
+        max_value,
+        plot_left,
+        plot_right,
+        plot_top,
+        plot_bottom,
+    }
+}
+
+pub fn svg_line_path(points: &[(f64, f64)]) -> String {
+    let mut out = String::new();
+    for (i, (x, y)) in points.iter().enumerate() {
+        if i == 0 {
+            out.push_str(&format!("M {x:.1} {y:.1}"));
+        } else {
+            out.push_str(&format!(" L {x:.1} {y:.1}"));
+        }
+    }
+    out
+}
+
+pub fn svg_area_path(points: &[(f64, f64)], baseline: f64) -> String {
+    let (Some(first), Some(last)) = (points.first(), points.last()) else {
+        return String::new();
+    };
+    format!(
+        "{} L {:.1} {baseline:.1} L {:.1} {baseline:.1} Z",
+        svg_line_path(points),
+        last.0,
+        first.0
+    )
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct DonutArc {
+    pub index: usize,
+    pub pct: f64,
+    pub len: f64,
+    pub offset: f64,
+}
+
+/// Segmen donat untuk SVG `stroke-dasharray`; nilai negatif/nol dilewati.
+pub fn donut_arcs(values: &[f64], radius: f64) -> (Vec<DonutArc>, f64) {
+    let circumference = 2.0 * std::f64::consts::PI * radius.max(0.0);
+    let total: f64 = values
+        .iter()
+        .filter(|v| v.is_finite() && **v > 0.0)
+        .sum();
+    if total <= 0.0 || circumference <= 0.0 {
+        return (Vec::new(), circumference);
+    }
+    let mut arcs = Vec::new();
+    let mut acc = 0.0;
+    for (index, raw) in values.iter().enumerate() {
+        if !raw.is_finite() || *raw <= 0.0 {
+            continue;
+        }
+        let frac = raw / total;
+        let len = frac * circumference;
+        arcs.push(DonutArc {
+            index,
+            pct: frac * 100.0,
+            len,
+            offset: acc,
+        });
+        acc += len;
+    }
+    (arcs, circumference)
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct BarRect {
+    pub index: usize,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub value: f64,
+}
+
+/// Batang vertikal ternormalisasi untuk SVG (nilai negatif dianggap 0).
+pub fn vertical_bars(values: &[f64], width: f64, height: f64, gap: f64) -> Vec<BarRect> {
+    let n = values.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    let width = width.max(0.0);
+    let height = height.max(0.0);
+    let gap = gap.max(0.0);
+    let total_gap = gap * (n - 1) as f64;
+    let w = ((width - total_gap) / n as f64).max(0.0);
+    let max = values
+        .iter()
+        .filter(|v| v.is_finite())
+        .map(|v| v.max(0.0))
+        .fold(0.0_f64, f64::max);
+    values
+        .iter()
+        .enumerate()
+        .map(|(index, raw)| {
+            let value = if raw.is_finite() { raw.max(0.0) } else { 0.0 };
+            let h = if max > 0.0 { value / max * height } else { 0.0 };
+            BarRect {
+                index,
+                x: index as f64 * (w + gap),
+                y: height - h,
+                w,
+                h,
+                value,
+            }
+        })
+        .collect()
+}
+
+/// Margin kotor produk dalam persen; `None` bila omzet/HPP belum valid.
+pub fn product_margin_pct(sales: f64, cogs: f64) -> Option<f64> {
+    if sales.is_finite() && sales > 0.0 && cogs.is_finite() && cogs > 0.0 {
+        Some((sales - cogs) / sales * 100.0)
+    } else {
+        None
+    }
+}
+
+pub fn margin_badge_class(pct: f64) -> &'static str {
+    if pct < 0.0 {
+        "badge badge-danger"
+    } else if pct < 10.0 {
+        "badge badge-warning"
+    } else {
+        "badge badge-success"
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Klien HTTP RPC
 // ---------------------------------------------------------------------------
 
@@ -591,10 +840,7 @@ pub fn Analytic() -> Element {
     rsx! {
         div { class: "tool-doc",
             div { class: "card doc-card",
-                h3 { class: "doc-card-title", "Analytic Dashboard (read-only)" }
-                p { class: "m-note",
-                    "Rekap omzet, retur, biaya, laba, produk, dan kategori dari RPC rekap_dashboard Supabase Analytic. Tanpa impor/ubah data, AI, ekspor, atau cetak."
-                }
+                h3 { class: "doc-card-title", "Filter Rekap" }
                 div { class: "field-row",
                     label { class: "field", span { class: "field-label", "Tanggal Mulai (WIB)" }
                         input { class: "input", r#type: "date", value: "{start_now}",
@@ -628,13 +874,13 @@ pub fn Analytic() -> Element {
                 div { class: "doc-actions",
                     button { class: "btn btn-primary", r#type: "button", disabled: busy,
                         onclick: move |_| trigger_load(s),
-                        if busy { "Memuat..." } else { "Tampilkan Rekap" }
+                        if busy { "Memuat rekap..." } else { "Tampilkan Rekap" }
                     }
                     button { class: "btn btn-secondary", r#type: "button", disabled: busy,
                         onclick: move |_| reset_month(s),
                         "Bulan Berjalan"
                     }
-                    span { class: "m-note", "Default: bulan berjalan WIB. Rentang dibandingkan dengan periode sebelumnya." }
+                    span { class: "m-note", "Tanggal dalam WIB. Rentang dibandingkan dengan periode sebelumnya." }
                 }
             }
 
@@ -646,7 +892,8 @@ pub fn Analytic() -> Element {
                     }
                 },
                 LoadState::Failed(err) => rsx! {
-                    div { class: "state-panel error",
+                    div { class: "state-panel error", role: "alert",
+                        p { class: "state-title", "Gagal memuat rekap" }
                         p { "{err}" }
                         button { class: "btn btn-primary", r#type: "button", onclick: move |_| trigger_load(s), "Coba lagi" }
                     }
@@ -655,12 +902,21 @@ pub fn Analytic() -> Element {
                     if let Some(r) = data_now {
                         RekapView { rekap: r }
                     } else {
-                        div { class: "state-panel", "Belum ada data." }
+                        div { class: "state-panel", "Belum ada data untuk rentang tanggal ini. Ubah rentang lalu klik Tampilkan Rekap." }
                     }
                 },
             }
         }
     }
+}
+
+#[derive(Clone, PartialEq)]
+struct KpiCard {
+    label: String,
+    value: String,
+    sub: String,
+    accent: &'static str,
+    delta: Option<(String, &'static str)>,
 }
 
 #[derive(Props, Clone, PartialEq)]
@@ -684,82 +940,106 @@ fn RekapView(props: RekapViewProps) -> Element {
     } else {
         None
     };
-    let mut cards: Vec<(String, String, String)> = Vec::new();
-    cards.push((
-        "Omzet Bersih".to_string(),
-        format_rp(net.net_sales),
-        format!(
-            "Pembanding {} ({}) | {} nota",
+    let delta_card = |current: f64, previous: f64, higher_is_better: bool| -> Option<(String, &'static str)> {
+        Some((
+            format_delta(current, previous),
+            delta_tone(current, previous, higher_is_better),
+        ))
+    };
+    let mut cards: Vec<KpiCard> = Vec::new();
+    cards.push(KpiCard {
+        label: "Omzet Bersih".to_string(),
+        value: format_rp(net.net_sales),
+        sub: format!(
+            "Pembanding {} | {} nota",
             format_rp(net.net_sales_lalu),
-            format_delta(net.net_sales, net.net_sales_lalu),
             format_int_dots(r.nota_count.round() as i64)
         ),
-    ));
-    cards.push((
-        "Transaksi".to_string(),
-        format_int_dots(kpi.trx.round() as i64),
-        format!(
-            "Pembanding {} ({})",
-            format_int_dots(kpi_lalu.trx.round() as i64),
-            format_delta(kpi.trx, kpi_lalu.trx)
+        accent: "var(--chart-1)",
+        delta: delta_card(net.net_sales, net.net_sales_lalu, true),
+    });
+    cards.push(KpiCard {
+        label: "Transaksi".to_string(),
+        value: format_int_dots(kpi.trx.round() as i64),
+        sub: format!(
+            "Pembanding {} transaksi",
+            format_int_dots(kpi_lalu.trx.round() as i64)
         ),
-    ));
-    cards.push((
-        "Laba Bersih".to_string(),
-        format_rp(net.net_profit),
-        format!(
-            "Margin {} | pembanding {} ({})",
+        accent: "var(--chart-6)",
+        delta: delta_card(kpi.trx, kpi_lalu.trx, true),
+    });
+    cards.push(KpiCard {
+        label: "Laba Bersih".to_string(),
+        value: format_rp(net.net_profit),
+        sub: format!(
+            "Margin {} | pembanding {}",
             format_pct(net.net_margin),
-            format_rp(net.net_profit_lalu),
-            format_delta(net.net_profit, net.net_profit_lalu)
+            format_rp(net.net_profit_lalu)
         ),
-    ));
-    cards.push((
-        "Retur".to_string(),
-        format_rp(kpi.retur),
-        format!(
-            "{} unit | loss rate {} | pembanding {}",
+        accent: "var(--chart-2)",
+        delta: delta_card(net.net_profit, net.net_profit_lalu, true),
+    });
+    cards.push(KpiCard {
+        label: "Retur".to_string(),
+        value: format_rp(kpi.retur),
+        sub: format!(
+            "Pembanding {} | {} unit | loss rate {}",
+            format_rp(kpi_lalu.retur),
             format_int_dots(kpi.retur_qty.round() as i64),
-            format_pct(loss_rate),
-            format_rp(kpi_lalu.retur)
+            format_pct(loss_rate)
         ),
-    ));
-    cards.push((
-        "Omzet Kotor".to_string(),
-        format_rp(kpi.sales),
-        format!(
+        accent: "var(--chart-4)",
+        delta: delta_card(kpi.retur, kpi_lalu.retur, false),
+    });
+    cards.push(KpiCard {
+        label: "Omzet Kotor".to_string(),
+        value: format_rp(kpi.sales),
+        sub: format!(
             "{} unit | AOV {}",
             format_int_dots(kpi.sales_qty.round() as i64),
             format_rp(net.aov_skrg)
         ),
-    ));
-    cards.push((
-        "HPP".to_string(),
-        format_rp(kpi.cogs),
-        format!("Gross profit {}", format_rp(net.gross_profit)),
-    ));
-    cards.push((
-        "Biaya Operasional".to_string(),
-        format_rp(r.total_biaya),
-        format!(
-            "Rasio {} | pembanding {} ({})",
+        accent: "var(--chart-1)",
+        delta: None,
+    });
+    cards.push(KpiCard {
+        label: "HPP".to_string(),
+        value: format_rp(kpi.cogs),
+        sub: format!("Gross profit {}", format_rp(net.gross_profit)),
+        accent: "var(--chart-3)",
+        delta: None,
+    });
+    cards.push(KpiCard {
+        label: "Biaya Operasional".to_string(),
+        value: format_rp(r.total_biaya),
+        sub: format!(
+            "Rasio {} | pembanding {}",
             format_pct(net.opex_ratio),
-            format_rp(r.total_biaya_lalu),
-            format_delta(r.total_biaya, r.total_biaya_lalu)
+            format_rp(r.total_biaya_lalu)
         ),
-    ));
+        accent: "var(--chart-7)",
+        delta: delta_card(r.total_biaya, r.total_biaya_lalu, false),
+    });
     if let Some(pct) = achievement {
-        cards.push((
-            "Target Penjualan".to_string(),
-            format_rp(r.target),
-            format!("Pencapaian {} | selisih {}", format_pct(pct), format_rp(r.target - net.net_sales)),
-        ));
+        cards.push(KpiCard {
+            label: "Target Penjualan".to_string(),
+            value: format_rp(r.target),
+            sub: format!(
+                "Pencapaian {} | selisih {}",
+                format_pct(pct),
+                format_rp(r.target - net.net_sales)
+            ),
+            accent: "var(--chart-5)",
+            delta: None,
+        });
     } else {
-        cards.push((
-            "Target Penjualan".to_string(),
-            "-".to_string(),
-            "Belum diatur di settings".to_string(),
-        ));
+        cards.push(KpiCard {
+            label: "Target Penjualan".to_string(),
+            value: "-".to_string(),
+            sub: "Belum diatur di settings".to_string(),
+            accent: "var(--chart-5)",
+            delta: None,
+        });
     }
 
     let kategori_total: f64 = r.kategori.iter().map(|(_, v)| v.max(0.0)).sum();
@@ -769,11 +1049,12 @@ fn RekapView(props: RekapViewProps) -> Element {
         .map(|(_, v)| v.abs())
         .fold(0.0_f64, f64::max)
         .max(1.0);
-    let kategori_bars: Vec<(String, f64, String, Option<String>)> = r
+    let kategori_bars: Vec<(String, f64, String, Option<String>, &'static str)> = r
         .kategori
         .iter()
         .take(15)
-        .map(|(nama, nilai)| {
+        .enumerate()
+        .map(|(idx, (nama, nilai))| {
             let width = nilai.abs() / kategori_max * 100.0;
             let lalu = r
                 .kategori_lalu
@@ -792,9 +1073,40 @@ fn RekapView(props: RekapViewProps) -> Element {
                     })
                 )
             });
-            (nama.clone(), width, format_rp(*nilai), note)
+            (
+                nama.clone(),
+                width,
+                format_rp(*nilai),
+                note,
+                chart_color(idx),
+            )
         })
         .collect();
+    let (kategori_donut, kategori_circ): (Vec<(String, f64, f64, f64, &'static str, String)>, f64) = {
+        let values: Vec<f64> = r.kategori.iter().map(|(_, v)| *v).collect();
+        let (arcs, circ) = donut_arcs(&values, 42.0);
+        let rows = arcs
+            .iter()
+            .filter_map(|arc| {
+                let (nama, nilai) = r.kategori.get(arc.index)?;
+                Some((
+                    nama.clone(),
+                    arc.pct,
+                    arc.len,
+                    arc.offset,
+                    chart_color(arc.index),
+                    format_rp(*nilai),
+                ))
+            })
+            .collect();
+        (rows, circ)
+    };
+    let produk_max = r
+        .produk
+        .iter()
+        .map(|p| p.sales.abs())
+        .fold(0.0_f64, f64::max)
+        .max(1.0);
     let produk_tampil = r.produk.iter().take(25).cloned().collect::<Vec<_>>();
     let produk_more = r.produk.len().saturating_sub(25);
     let produk_more_note = format!("Menampilkan 25 produk teratas dari {} produk.", r.produk.len());
@@ -810,20 +1122,57 @@ fn RekapView(props: RekapViewProps) -> Element {
         )
     });
     let kontributor_tampil = r.kontributor.iter().take(10).cloned().collect::<Vec<_>>();
-    let hari_max = r.rekap_hari.iter().map(|(_, v)| *v).fold(0.0_f64, f64::max).max(1.0);
-    let hari_bars: Vec<(String, f64, String)> = r
-        .rekap_hari
-        .iter()
-        .map(|(hari, nilai)| {
-            (
-                hari.clone(),
-                (*nilai).max(0.0) / hari_max * 100.0,
-                format_rp(*nilai),
-            )
-        })
-        .collect();
+    let hari_values: Vec<f64> = r.rekap_hari.iter().map(|(_, v)| *v).collect();
+    let hari_bars_svg = vertical_bars(&hari_values, 320.0, 120.0, 10.0);
+    let hari_max = hari_values.iter().fold(0.0_f64, |acc, v| acc.max(*v));
     let trend_start = r.trend.len().saturating_sub(31);
     let trend_tampil = r.trend[trend_start..].to_vec();
+    let trend_geo = trend_geometry(&trend_tampil, 640.0, 230.0);
+    let trend_cur_path = svg_line_path(&trend_geo.current);
+    let trend_prev_path = svg_line_path(&trend_geo.previous);
+    let trend_area_path = svg_area_path(&trend_geo.current, trend_geo.plot_bottom);
+    let trend_grid: Vec<(f64, String)> = (0..=4)
+        .map(|i| {
+            let frac = i as f64 / 4.0;
+            let y = trend_geo.plot_bottom - frac * (trend_geo.plot_bottom - trend_geo.plot_top);
+            (y, format_rp_compact(trend_geo.max_value * frac))
+        })
+        .collect();
+    let trend_x_labels: Vec<(f64, String)> = {
+        let n = trend_tampil.len();
+        let mut idxs: Vec<usize> = Vec::new();
+        if n > 0 {
+            idxs.push(0);
+            if n > 2 {
+                idxs.push(n / 2);
+            }
+            if n > 1 {
+                idxs.push(n - 1);
+            }
+        }
+        idxs.into_iter()
+            .filter_map(|i| {
+                let pt = trend_geo.current.get(i)?;
+                Some((pt.0, trend_tampil.get(i)?.label.clone()))
+            })
+            .collect()
+    };
+    let trend_points: Vec<(usize, f64, f64, String)> = trend_tampil
+        .iter()
+        .enumerate()
+        .filter_map(|(i, t)| {
+            let pt = trend_geo.current.get(i)?;
+            let tip = format!(
+                "{} | Omzet {} | Retur {} | Pembanding {} | Selisih {}",
+                t.label,
+                format_rp(t.sales),
+                format_rp(t.retur),
+                format_rp(t.sales_lalu),
+                format_delta(t.sales, t.sales_lalu)
+            );
+            Some((i, pt.0, pt.1, tip))
+        })
+        .collect();
 
     rsx! {
         if r.hpp_kosong > 0 {
@@ -833,11 +1182,16 @@ fn RekapView(props: RekapViewProps) -> Element {
         }
 
         div { class: "summary-grid",
-            for (i, (label, value, sub)) in cards.iter().enumerate() {
-                div { key: "{i}", class: "card summary-card",
-                    div { class: "summary-label", "{label}" }
-                    div { class: "summary-value", "{value}" }
-                    div { class: "m-note", "{sub}" }
+            for (i, card) in cards.iter().enumerate() {
+                div { key: "{i}", class: "card summary-card kpi-accent", style: "border-left-color: {card.accent}",
+                    div { class: "summary-label", "{card.label}" }
+                    div { class: "summary-value", "{card.value}" }
+                    div { class: "kpi-sub",
+                        if let Some((text, tone)) = card.delta.as_ref() {
+                            span { class: "kpi-delta {tone}", "{text}" }
+                        }
+                        span { class: "m-note", "{card.sub}" }
+                    }
                 }
             }
         }
@@ -850,7 +1204,7 @@ fn RekapView(props: RekapViewProps) -> Element {
             div { class: "card m-section",
                 h3 { class: "m-section-title",
                     "Top Produk"
-                    span { class: "m-section-hint", " (urut omzet)" }
+                    span { class: "m-section-hint", " (urut omzet, margin berwarna)" }
                 }
                 if produk_tampil.is_empty() {
                     div { class: "m-note", "Tidak ada data produk pada rentang ini." }
@@ -865,17 +1219,41 @@ fn RekapView(props: RekapViewProps) -> Element {
                                     th { scope: "col", "Retur" }
                                     th { scope: "col", "Nilai Retur" }
                                     th { scope: "col", "Laba Kotor" }
+                                    th { scope: "col", "Margin" }
                                 }
                             }
                             tbody {
                                 for p in produk_tampil.iter() {
-                                    tr { key: "{p.nama}",
-                                        td { class: "cap-cell", title: "{p.nama}", "{p.nama}" }
-                                        td { class: "num", "{format_int_dots(p.qty.round() as i64)}" }
-                                        td { class: "num", "{format_rp(p.sales)}" }
-                                        td { class: "num", "{format_int_dots(p.retur_qty.round() as i64)}" }
-                                        td { class: "num", "{format_rp(p.retur_rp)}" }
-                                        td { class: "num", "{format_rp(p.sales - p.cogs)}" }
+                                    {
+                                        let sales_pct = (p.sales.max(0.0) / produk_max * 100.0).clamp(0.0, 100.0);
+                                        let margin = product_margin_pct(p.sales, p.cogs);
+                                        let has_retur = p.retur_qty > 0.0 || p.retur_rp > 0.0;
+                                        rsx! {
+                                            tr { key: "{p.nama}",
+                                                td { class: "cap-cell", title: "{p.nama}", "{p.nama}" }
+                                                td { class: "num", "{format_int_dots(p.qty.round() as i64)}" }
+                                                td { class: "num",
+                                                    div { class: "cell-bar",
+                                                        span { class: "m-hbar-track",
+                                                            i { style: "width: {sales_pct:.1}%" }
+                                                        }
+                                                        span { "{format_rp(p.sales)}" }
+                                                    }
+                                                }
+                                                td { class: if has_retur { "num val-danger" } else { "num" }, "{format_int_dots(p.retur_qty.round() as i64)}" }
+                                                td { class: if p.retur_rp > 0.0 { "num val-danger" } else { "num" }, "{format_rp(p.retur_rp)}" }
+                                                td { class: if p.sales - p.cogs < 0.0 { "num val-danger" } else { "num" }, "{format_rp(p.sales - p.cogs)}" }
+                                                td { class: "num",
+                                                    if let Some(m) = margin {
+                                                        span { class: margin_badge_class(m), "{format_pct(m)}" }
+                                                    } else if p.sales > 0.0 {
+                                                        span { class: "badge badge-neutral", "HPP kosong" }
+                                                    } else {
+                                                        "-"
+                                                    }
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -892,11 +1270,38 @@ fn RekapView(props: RekapViewProps) -> Element {
                 if kategori_bars.is_empty() {
                     div { class: "m-note", "Tidak ada data kategori pada rentang ini." }
                 } else {
-                    for (nama, width, value_text, note) in kategori_bars.iter() {
+                    div { class: "donut-wrap",
+                        svg { class: "donut-svg", view_box: "0 0 120 120", role: "img",
+                            title { "Porsi omzet per kategori" }
+                            circle { cx: "60", cy: "60", r: "42", fill: "none", stroke: "var(--muted)", stroke_width: "16" }
+                            for seg in kategori_donut.iter() {
+                                circle {
+                                    key: "{seg.0}",
+                                    cx: "60", cy: "60", r: "42", fill: "none",
+                                    stroke: "{seg.4}", stroke_width: "16",
+                                    stroke_dasharray: "{seg.2:.2} {kategori_circ:.2}",
+                                    stroke_dashoffset: "{-seg.3:.2}",
+                                    transform: "rotate(-90 60 60)"
+                                }
+                            }
+                            text { x: "60", y: "56", text_anchor: "middle", class: "donut-center-label", "Total" }
+                            text { x: "60", y: "72", text_anchor: "middle", class: "donut-center-value", "{format_rp_compact(kategori_total)}" }
+                        }
+                        div { class: "donut-legend",
+                            for (nama, pct, _len, _offset, color, value_text) in kategori_donut.iter() {
+                                div { key: "{nama}", class: "donut-legend-row",
+                                    i { style: "background: {color}" }
+                                    span { class: "cap-cell", title: "{nama}", "{nama}" }
+                                    strong { "{format_pct(*pct)} · {value_text}" }
+                                }
+                            }
+                        }
+                    }
+                    for (nama, width, value_text, note, color) in kategori_bars.iter() {
                         div { key: "{nama}", class: "m-hbar",
                             span { class: "m-hbar-label", title: "{nama}", "{nama}" }
                             div { class: "m-hbar-track",
-                                i { style: "width: {width:.1}%" }
+                                i { style: "width: {width:.1}%; background: {color}" }
                             }
                             strong { class: "m-hbar-val", "{value_text}" }
                         }
@@ -908,57 +1313,115 @@ fn RekapView(props: RekapViewProps) -> Element {
             }
         }
 
-        div { class: "m-grid-2",
-            div { class: "card m-section",
-                h3 { class: "m-section-title", "Tren Penjualan" }
-                if trend_tampil.is_empty() {
-                    div { class: "m-note", "Tidak ada data tren pada rentang ini." }
-                } else {
-                    div { class: "table-wrap",
-                        table { class: "data-table",
-                            thead {
-                                tr {
-                                    th { scope: "col", "Tanggal" }
-                                    th { scope: "col", "Omzet" }
-                                    th { scope: "col", "Retur" }
-                                    th { scope: "col", "Pembanding" }
-                                    th { scope: "col", "Selisih" }
-                                }
+        div { class: "card m-section",
+            h3 { class: "m-section-title",
+                "Tren Penjualan"
+                span { class: "m-section-hint", " (omzet berjalan vs pembanding)" }
+            }
+            if trend_tampil.is_empty() {
+                div { class: "m-note", "Tidak ada data tren pada rentang ini." }
+            } else {
+                div { class: "m-legend chart-legend",
+                    span { class: "lg-cur", "Omzet periode ini" }
+                    span { class: "lg-prev", "Periode pembanding" }
+                }
+                div { class: "chart-scroll",
+                    svg { class: "chart-svg", view_box: "0 0 640 230", role: "img",
+                        title { "Grafik tren penjualan" }
+                        for (y, label) in trend_grid.iter() {
+                            g {
+                                line { x1: "{trend_geo.plot_left:.1}", y1: "{y:.1}", x2: "{trend_geo.plot_right:.1}", y2: "{y:.1}", stroke: "var(--border)", stroke_width: "1", stroke_dasharray: "3 3" }
+                                text { x: "{trend_geo.plot_left - 6.0:.1}", y: "{y + 4.0:.1}", text_anchor: "end", class: "chart-axis-text", "{label}" }
                             }
-                            tbody {
-                                for (i, t) in trend_tampil.iter().enumerate() {
-                                    tr { key: "{i}",
-                                        td { "{t.label}" }
-                                        td { class: "num", "{format_rp(t.sales)}" }
-                                        td { class: "num", "{format_rp(t.retur)}" }
-                                        td { class: "num", "{format_rp(t.sales_lalu)}" }
-                                        td { class: "num", "{format_delta(t.sales, t.sales_lalu)}" }
-                                    }
+                        }
+                        if !trend_area_path.is_empty() {
+                            path { d: "{trend_area_path}", fill: "var(--chart-1)", fill_opacity: "0.12" }
+                        }
+                        if !trend_prev_path.is_empty() {
+                            path { d: "{trend_prev_path}", fill: "none", stroke: "var(--chart-reach)", stroke_width: "2", stroke_dasharray: "5 4", stroke_linejoin: "round", stroke_linecap: "round" }
+                        }
+                        if !trend_cur_path.is_empty() {
+                            path { d: "{trend_cur_path}", fill: "none", stroke: "var(--chart-1)", stroke_width: "2.5", stroke_linejoin: "round", stroke_linecap: "round" }
+                        }
+                        for (i, x, y, tip) in trend_points.iter() {
+                            circle { key: "pt-{i}", cx: "{x:.1}", cy: "{y:.1}", r: "3", fill: "var(--card)", stroke: "var(--chart-1)", stroke_width: "2",
+                                title { "{tip}" }
+                            }
+                        }
+                        for (x, label) in trend_x_labels.iter() {
+                            text { x: "{x:.1}", y: "222", text_anchor: "middle", class: "chart-axis-text", "{label}" }
+                        }
+                    }
+                }
+                if r.trend.len() > 31 {
+                    div { class: "m-note", "{trend_more_note}" }
+                }
+                div { class: "table-wrap chart-table",
+                    table { class: "data-table",
+                        thead {
+                            tr {
+                                th { scope: "col", "Tanggal" }
+                                th { scope: "col", "Omzet" }
+                                th { scope: "col", "Retur" }
+                                th { scope: "col", "Pembanding" }
+                                th { scope: "col", "Selisih" }
+                            }
+                        }
+                        tbody {
+                            for (i, t) in trend_tampil.iter().enumerate() {
+                                tr { key: "{i}",
+                                    td { "{t.label}" }
+                                    td { class: "num", "{format_rp(t.sales)}" }
+                                    td { class: "num", "{format_rp(t.retur)}" }
+                                    td { class: "num", "{format_rp(t.sales_lalu)}" }
+                                    td { class: "num", "{format_delta(t.sales, t.sales_lalu)}" }
                                 }
                             }
                         }
                     }
-                    if r.trend.len() > 31 {
-                        div { class: "m-note", "{trend_more_note}" }
+                }
+            }
+        }
+
+        div { class: "m-grid-2",
+            div { class: "card m-section",
+                h3 { class: "m-section-title",
+                    "Omzet per Hari"
+                    span { class: "m-section-hint", " (Senin–Minggu)" }
+                }
+                if r.rekap_hari.iter().all(|(_, v)| *v <= 0.0) {
+                    div { class: "m-note", "Belum ada omzet harian pada rentang ini." }
+                } else {
+                    svg { class: "chart-svg", view_box: "0 0 340 180", role: "img",
+                        title { "Grafik omzet per hari" }
+                        text { x: "10", y: "12", class: "chart-axis-text", "Maks {format_rp_compact(hari_max)}" }
+                        for (i, bar) in hari_bars_svg.iter().enumerate() {
+                            {
+                                let (hari, nilai) = r.rekap_hari.get(i).cloned().unwrap_or((String::new(), 0.0));
+                                let tip = format!("{hari}: {}", format_rp(nilai));
+                                rsx! {
+                                    g { key: "{hari}",
+                                        rect { x: "{bar.x + 8.0:.1}", y: "{bar.y + 28.0:.1}", width: "{bar.w:.1}", height: "{bar.h:.1}", rx: "4", fill: "var(--chart-1)",
+                                            title { "{tip}" }
+                                        }
+                                        text { x: "{bar.x + bar.w / 2.0 + 8.0:.1}", y: "170", text_anchor: "middle", class: "chart-axis-text", "{hari}" }
+                                        if bar.h > 0.0 {
+                                            text { x: "{bar.x + bar.w / 2.0 + 8.0:.1}", y: "{(bar.y + 28.0 - 5.0).max(22.0):.1}", text_anchor: "middle", class: "chart-value-text", "{format_rp_compact(nilai)}" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        line { x1: "8", y1: "148", x2: "328", y2: "148", stroke: "var(--border)", stroke_width: "1" }
                     }
                 }
             }
 
             div { class: "card m-section",
-                h3 { class: "m-section-title", "Hari Terkuat & Kontributor" }
-                for (hari, width, value_text) in hari_bars.iter() {
-                    div { key: "{hari}", class: "m-hbar",
-                        span { class: "m-hbar-label", "{hari}" }
-                        div { class: "m-hbar-track",
-                            i { style: "width: {width:.1}%" }
-                        }
-                        strong { class: "m-hbar-val", "{value_text}" }
-                    }
-                }
+                h3 { class: "m-section-title", "Kontributor Teratas" }
                 if kontributor_tampil.is_empty() {
                     div { class: "m-note", "Belum ada data kontributor." }
                 } else {
-                    div { class: "m-note", "Kontributor teratas:" }
                     div { class: "table-wrap",
                         table { class: "data-table",
                             thead {
@@ -1160,5 +1623,111 @@ mod tests {
         assert_eq!(format_delta(100.0, 100.0), "0,0%");
         assert_eq!(format_delta(100.0, 0.0), "Baru");
         assert_eq!(format_delta(0.0, 0.0), "-");
+    }
+
+    #[test]
+    fn delta_tone_respects_direction_and_expense_polarity() {
+        assert_eq!(delta_tone(150.0, 100.0, true), "up");
+        assert_eq!(delta_tone(50.0, 100.0, true), "down");
+        assert_eq!(delta_tone(100.0, 100.0, true), "flat");
+        assert_eq!(delta_tone(150.0, 100.0, false), "down");
+        assert_eq!(delta_tone(50.0, 100.0, false), "up");
+        assert_eq!(delta_tone(50.0, 0.0, true), "up");
+        assert_eq!(delta_tone(0.0, 0.0, true), "flat");
+        assert_eq!(delta_tone(f64::NAN, 1.0, true), "flat");
+    }
+
+    #[test]
+    fn compact_rp_formats_units() {
+        assert_eq!(format_rp_compact(950.0), "Rp 950");
+        assert_eq!(format_rp_compact(1_500.0), "Rp 1,5 rb");
+        assert_eq!(format_rp_compact(2_500_000.0), "Rp 2,5 jt");
+        assert_eq!(format_rp_compact(1_200_000_000.0), "Rp 1,2 M");
+        assert_eq!(format_rp_compact(-2_500_000.0), "-Rp 2,5 jt");
+        assert_eq!(format_rp_compact(f64::NAN), "Rp 0");
+    }
+
+    #[test]
+    fn trend_geometry_normalizes_and_handles_edge_cases() {
+        let pts = vec![
+            TrendPoint { label: "01".into(), label_lalu: "01".into(), sales: 0.0, retur: 0.0, sales_lalu: 50.0 },
+            TrendPoint { label: "02".into(), label_lalu: "02".into(), sales: 100.0, retur: 0.0, sales_lalu: 0.0 },
+        ];
+        let g = trend_geometry(&pts, 640.0, 230.0);
+        assert_eq!(g.max_value, 100.0);
+        assert_eq!(g.current.len(), 2);
+        assert!((g.current[0].1 - g.plot_bottom).abs() < 1e-6);
+        assert!((g.current[1].1 - g.plot_top).abs() < 1e-6);
+        let mid = (g.plot_top + g.plot_bottom) / 2.0;
+        assert!((g.previous[0].1 - mid).abs() < 1e-6);
+        assert!((g.previous[1].1 - g.plot_bottom).abs() < 1e-6);
+        assert!(g.current[0].0 < g.current[1].0);
+        assert!(g.current.iter().all(|(x, _)| *x >= g.plot_left && *x <= g.plot_right));
+
+        let empty = trend_geometry(&[], 640.0, 230.0);
+        assert!(empty.current.is_empty() && empty.previous.is_empty());
+        assert_eq!(empty.max_value, 1.0);
+
+        let single = trend_geometry(&[pts[0].clone()], 640.0, 230.0);
+        assert_eq!(single.current.len(), 1);
+        assert!((single.current[0].0 - (single.plot_left + single.plot_right) / 2.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn svg_paths_build_line_area_and_handle_empty() {
+        assert_eq!(svg_line_path(&[]), "");
+        assert_eq!(svg_area_path(&[], 100.0), "");
+        let pts = [(10.0, 50.0), (20.0, 40.0), (30.0, 60.0)];
+        assert_eq!(svg_line_path(&pts), "M 10.0 50.0 L 20.0 40.0 L 30.0 60.0");
+        assert_eq!(
+            svg_area_path(&pts, 100.0),
+            "M 10.0 50.0 L 20.0 40.0 L 30.0 60.0 L 30.0 100.0 L 10.0 100.0 Z"
+        );
+    }
+
+    #[test]
+    fn donut_arcs_split_circumference_and_skip_invalid() {
+        let (empty, circ) = donut_arcs(&[0.0, -1.0], 10.0);
+        assert!(empty.is_empty());
+        assert!((circ - 2.0 * std::f64::consts::PI * 10.0).abs() < 1e-6);
+
+        let (arcs, circ) = donut_arcs(&[50.0, 0.0, 50.0], 10.0);
+        assert_eq!(arcs.len(), 2);
+        assert_eq!(arcs[0].index, 0);
+        assert_eq!(arcs[1].index, 2);
+        assert!((arcs[0].pct - 50.0).abs() < 1e-6);
+        assert!((arcs[1].pct - 50.0).abs() < 1e-6);
+        assert!((arcs[0].offset).abs() < 1e-6);
+        assert!((arcs[1].offset - circ / 2.0).abs() < 1e-6);
+        let total: f64 = arcs.iter().map(|a| a.len).sum();
+        assert!((total - circ).abs() < 1e-6);
+    }
+
+    #[test]
+    fn vertical_bars_scale_to_height_and_handle_zero() {
+        assert!(vertical_bars(&[], 100.0, 50.0, 5.0).is_empty());
+        let bars = vertical_bars(&[0.0, 50.0, 100.0], 100.0, 50.0, 5.0);
+        assert_eq!(bars.len(), 3);
+        assert_eq!(bars[0].h, 0.0);
+        assert!((bars[1].h - 25.0).abs() < 1e-6);
+        assert!((bars[2].h - 50.0).abs() < 1e-6);
+        assert!((bars[2].y).abs() < 1e-6);
+        assert!((bars[0].w - 30.0).abs() < 1e-6);
+        assert!((bars[1].x - 35.0).abs() < 1e-6);
+        let zeros = vertical_bars(&[0.0, 0.0], 100.0, 50.0, 5.0);
+        assert!(zeros.iter().all(|b| b.h == 0.0 && b.h.is_finite()));
+    }
+
+    #[test]
+    fn product_margin_and_badge_thresholds() {
+        assert_eq!(product_margin_pct(200.0, 100.0), Some(50.0));
+        assert_eq!(product_margin_pct(200.0, 0.0), None);
+        assert_eq!(product_margin_pct(0.0, 100.0), None);
+        assert_eq!(product_margin_pct(100.0, 150.0), Some(-50.0));
+        assert_eq!(margin_badge_class(-1.0), "badge badge-danger");
+        assert_eq!(margin_badge_class(5.0), "badge badge-warning");
+        assert_eq!(margin_badge_class(25.0), "badge badge-success");
+        assert_eq!(chart_color(0), "var(--chart-1)");
+        assert_eq!(chart_color(8), "var(--chart-1)");
     }
 }

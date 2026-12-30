@@ -494,12 +494,6 @@ pub fn Resi() -> Element {
 
     rsx! {
         div { class: "tool-doc",
-            div { class: "doc-head",
-                p { class: "m-sub",
-                    "Generator label resi cetak 100 x 150 mm. Katalog produk tertanam dari products.json Resi Generator. Data form tidak disimpan ke server."
-                }
-            }
-
             if let Some((ok, text)) = notice_now {
                 div { class: if ok { "doc-notice ok" } else { "doc-notice err" }, role: if ok { "status" } else { "alert" },
                     span { "{text}" }
@@ -667,7 +661,9 @@ pub fn Resi() -> Element {
                         if preview_empty {
                             div { class: "state-panel", "Isi nama penerima atau produk untuk melihat preview resi." }
                         } else {
-                            iframe { class: "doc-preview resi-preview", title: "Preview resi", srcdoc: "{preview_html}" }
+                            div { class: "doc-preview-wrap",
+                                iframe { class: "doc-preview resi-preview", title: "Preview resi", srcdoc: "{preview_html}" }
+                            }
                         }
                     }
                 }

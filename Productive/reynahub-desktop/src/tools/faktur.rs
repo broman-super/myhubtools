@@ -775,12 +775,6 @@ pub fn Faktur() -> Element {
 
     rsx! {
         div { class: "tool-doc",
-            div { class: "doc-head",
-                p { class: "m-sub",
-                    "Pembuat faktur penjualan format A4. Katalog dan harga dibaca dari Supabase (faktur_produk); item bebas tetap bisa diketik manual. Data faktur tidak disimpan ke cloud."
-                }
-            }
-
             if let Some((ok, text)) = notice_now {
                 div { class: if ok { "doc-notice ok" } else { "doc-notice err" }, role: if ok { "status" } else { "alert" },
                     span { "{text}" }
@@ -995,7 +989,7 @@ pub fn Faktur() -> Element {
                         h3 { class: "doc-card-title", "Preview & Aksi" }
                         div { class: "doc-actions",
                             button { class: "btn btn-primary", r#type: "button", disabled: printing(), onclick: move |_| do_print(()),
-                                if printing() { "Menyiapkan..." } else { "Simpan PDF / Cetak" }
+                                if printing() { "Menyiapkan..." } else { "Cetak / Simpan PDF" }
                             }
                             button { class: "btn btn-secondary", r#type: "button", onclick: move |_| fs.reset_pembeli(), "Faktur Baru" }
                             button { class: "btn btn-ghost", r#type: "button", onclick: move |_| fs.reset_semua(), "Bersihkan" }
@@ -1003,7 +997,9 @@ pub fn Faktur() -> Element {
                         if preview_empty {
                             div { class: "state-panel", "Isi data pembeli dan tambah produk untuk melihat preview faktur." }
                         } else {
-                            iframe { class: "doc-preview", title: "Preview faktur", srcdoc: "{preview_html}" }
+                            div { class: "doc-preview-wrap",
+                                iframe { class: "doc-preview", title: "Preview faktur", srcdoc: "{preview_html}" }
+                            }
                         }
                     }
                 }

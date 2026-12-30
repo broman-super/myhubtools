@@ -81,3 +81,6 @@ Productive/nwb-analytics/nwb-private-link.txt
 # Rust build target (RND Roadmap Desktop)
 # Rust build target (ReynaHub Desktop)
 Productive/reynahub-desktop/target/
+
+# Tool config lokal (Impeccable hooks)
+.gemini/

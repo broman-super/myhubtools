@@ -899,15 +899,15 @@ pub fn Activity() -> Element {
                 }
 
                 div { class: "summary-grid",
-                    div { class: "card summary-card",
+                    div { class: "card summary-card kpi-accent", style: "border-left-color: var(--chart-1)",
                         div { class: "summary-label", "Aktivitas" }
                         div { class: "summary-value", "{summary.count}" }
                     }
-                    div { class: "card summary-card",
+                    div { class: "card summary-card kpi-accent", style: "border-left-color: var(--chart-6)",
                         div { class: "summary-label", "Total Durasi" }
                         div { class: "summary-value", "{summary_durasi}" }
                     }
-                    div { class: "card summary-card",
+                    div { class: "card summary-card kpi-accent", style: "border-left-color: var(--chart-5)",
                         div { class: "summary-label", "Kategori Terbanyak" }
                         div { class: "summary-value activity-summary-text", "{summary_top}" }
                     }
@@ -1163,9 +1163,9 @@ pub fn Activity() -> Element {
             } else {
                 div { class: "card doc-card activity-login",
                     div {
-                        h2 { class: "activity-title", "Activity Tracker" }
+                        h2 { class: "activity-title", "Masuk dengan akun tim" }
                         p { class: "m-note",
-                            "Masuk dengan akun karyawan yang terdaftar. Sesi hanya tersimpan di memori dan password tidak disimpan di disk."
+                            "Gunakan akun karyawan yang terdaftar. Sesi hanya tersimpan di memori."
                         }
                     }
                     label { class: "field", span { class: "field-label", "Nama Pengguna" }
@@ -1192,7 +1192,7 @@ pub fn Activity() -> Element {
                         button { class: "btn btn-primary", r#type: "button", disabled: login_busy_now, onclick: move |_| start_login(s),
                             if login_busy_now { "Memverifikasi..." } else { "Masuk" }
                         }
-                        span { class: "m-note", "Daftar nama diambil dari server; password dikirim ke endpoint Activity Tracker yang sama dengan web." }
+                        span { class: "m-note", "Password tidak disimpan di disk." }
                     }
                 }
             }

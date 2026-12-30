@@ -551,12 +551,6 @@ pub fn Dak() -> Element {
 
     rsx! {
         div { class: "tool-doc",
-            div { class: "doc-head",
-                p { class: "m-sub",
-                    "Formulir pengajuan Dana Amanah Karyawan (PT. Elfiqa Karya Triangga): Qardh tanpa margin atau Murabahah margin 8%. Isi form lalu cetak sebagai A4."
-                }
-            }
-
             if let Some((text, ok)) = notice_now {
                 div { class: if ok { "doc-notice ok" } else { "doc-notice err" }, role: if ok { "status" } else { "alert" },
                     span { "{text}" }
@@ -720,7 +714,9 @@ pub fn Dak() -> Element {
                                 if printing() { "Menyiapkan..." } else { "Cetak / Simpan PDF" }
                             }
                         }
-                        iframe { class: "doc-preview", title: "Preview formulir DAK", srcdoc: "{html}" }
+                        div { class: "doc-preview-wrap",
+                            iframe { class: "doc-preview", title: "Preview formulir DAK", srcdoc: "{html}" }
+                        }
                     }
                 }
             }

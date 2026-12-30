@@ -793,7 +793,7 @@ fn MetaTable(
                             td { "{fmt_date(p.date)}" }
                             td { "{p.acc}" }
                             td { span { class: "badge badge-neutral", "{p.post_type}" } }
-                            td { class: "cap-cell", title: "{p.link}",
+                            td { class: "cap-cell", title: "{p.caption}",
                                 if p.caption.is_empty() { "(tanpa caption)" } else { "{p.caption}" }
                             }
                             td { class: "num", "{fmt_int(p.views)}" }
@@ -820,7 +820,7 @@ pub fn MetaInsight() -> Element {
     let mut type_filter = use_signal(String::new);
     let loaded = use_signal(|| false);
     let mut error = use_signal(|| None::<String>);
-    let message = use_signal(String::new);
+    let mut message = use_signal(String::new);
     let mut has_last = use_signal(|| meta_last_csv_path().exists());
     let mut path_input = use_signal(String::new);
     let mut paste_text = use_signal(String::new);
@@ -891,6 +891,23 @@ pub fn MetaInsight() -> Element {
         );
     };
 
+    let load_sample = move |_| {
+        apply_meta_text(
+            SAMPLE_CSV,
+            all,
+            accounts,
+            selected_accounts,
+            type_filter,
+            loaded,
+            error,
+            message,
+            has_last,
+        );
+        if error().is_none() {
+            message.set("Contoh data sintetis dimuat. Muat file CSV sendiri untuk analisis nyata.".to_string());
+        }
+    };
+
     let reload_last = move |_| match load_meta_csv() {
         Some(text) => apply_meta_text(
             &text,
@@ -905,7 +922,7 @@ pub fn MetaInsight() -> Element {
         ),
         None => {
             has_last.set(false);
-            error.set(Some("Data terakhir tidak ditemukan.".to_string()));
+            error.set(Some("CSV terakhir tidak ditemukan. Pilih file CSV baru.".to_string()));
         }
     };
 
@@ -946,7 +963,9 @@ pub fn MetaInsight() -> Element {
         rsx! {}
     } else if filtered.is_empty() {
         rsx! {
-            div { class: "card m-empty", "Tidak ada data untuk filter ini." }
+            div { class: "card m-empty",
+                "Tidak ada postingan yang cocok dengan filter. Ubah atau hapus filter akun/tipe."
+            }
         }
     } else {
         let kpi = compute_kpis(&filtered);
@@ -1024,10 +1043,10 @@ pub fn MetaInsight() -> Element {
         let tot_saves: f64 = filtered.iter().map(|p| p.saves).sum();
         let tot_inter = (tot_likes + tot_comments + tot_shares + tot_saves).max(1.0);
         let stack_parts = vec![
-            StackPart { label: "Likes", value: fmt_int(tot_likes), pct: tot_likes / tot_inter * 100.0, color_var: "var(--primary)" },
-            StackPart { label: "Comments", value: fmt_int(tot_comments), pct: tot_comments / tot_inter * 100.0, color_var: "var(--success)" },
-            StackPart { label: "Shares", value: fmt_int(tot_shares), pct: tot_shares / tot_inter * 100.0, color_var: "var(--warning)" },
-            StackPart { label: "Saves", value: fmt_int(tot_saves), pct: tot_saves / tot_inter * 100.0, color_var: "var(--muted-foreground)" },
+            StackPart { label: "Likes", value: fmt_int(tot_likes), pct: tot_likes / tot_inter * 100.0, color_var: "var(--chart-like)" },
+            StackPart { label: "Comments", value: fmt_int(tot_comments), pct: tot_comments / tot_inter * 100.0, color_var: "var(--chart-comment)" },
+            StackPart { label: "Shares", value: fmt_int(tot_shares), pct: tot_shares / tot_inter * 100.0, color_var: "var(--chart-share)" },
+            StackPart { label: "Saves", value: fmt_int(tot_saves), pct: tot_saves / tot_inter * 100.0, color_var: "var(--chart-save)" },
         ];
         let table_posts = filtered.clone();
         let header_range = range_text;
@@ -1149,12 +1168,13 @@ pub fn MetaInsight() -> Element {
     rsx! {
         div { class: "tool-meta",
             div { class: "card m-import",
-                h3 { class: "m-section-title", "Impor data CSV Meta" }
+                h3 { class: "m-section-title", "Impor CSV" }
                 p { class: "m-sub",
-                    "Ubah file CSV hasil export Meta (Facebook / Instagram) menjadi grafik dan ringkasan. Data diproses di komputer ini dan tidak dikirim ke mana pun."
+                    "CSV ekspor Meta (Facebook/Instagram) diproses di komputer ini dan tidak dikirim ke jaringan."
                 }
                 div { class: "m-import-actions",
                     button { class: "btn btn-primary", r#type: "button", onclick: pick_file, "Pilih file CSV" }
+                    button { class: "btn btn-secondary", r#type: "button", onclick: load_sample, "Muat contoh CSV" }
                     if has_last() {
                         button { class: "btn btn-secondary", r#type: "button", onclick: reload_last, "Muat ulang data terakhir" }
                     }
@@ -1234,10 +1254,36 @@ pub fn MetaInsight() -> Element {
     }
 }
 
+/// CSV sintetis untuk tombol "Muat contoh CSV" (bukan data asli).
+const SAMPLE_CSV: &str = "Account username,Post type,Description,Permalink,Publish time,Views,Reach,Likes,Comments,Shares,Saves,Follows,Duration (sec)\n\
+@reynahub,Reel,Promo diskon akhir pekan,https://contoh.id/1,9/20/2026 09:15,12400,8200,640,48,72,210,35,18\n\
+@reynahub,Reel,Tips memilih produk,https://contoh.id/2,9/21/2026 20:10,9800,6100,510,36,55,180,28,22\n\
+@reynahub,Feed,Foto katalog baru,https://contoh.id/3,9/22/2026 12:30,2300,1900,120,9,14,22,6,0\n\
+@reynahub,Story,Tanya jawab cepat,https://contoh.id/4,9/23/2026 16:45,1500,1300,64,18,10,8,2,0\n\
+@reynahub,Reel,Tutorial singkat,https://contoh.id/5,9/24/2026 21:05,15600,9400,820,64,95,260,44,25\n\
+@reynahub,Feed,Testimoni pelanggan,https://contoh.id/6,9/25/2026 08:20,3100,2500,175,14,20,45,9,0\n\
+@reynahub,Carousel,Checklist harian,https://contoh.id/7,9/26/2026 13:40,4200,3300,240,18,32,88,12,0\n\
+@reynahub,Reel,Dibalik layar gudang,https://contoh.id/8,9/27/2026 19:50,7200,5200,430,29,61,140,21,16\n\
+@reynahub,Story,Info pengiriman,https://contoh.id/9,9/28/2026 07:30,1100,950,40,6,12,5,1,0\n\
+@reynahub,Feed,Produk terlaris bulan ini,https://contoh.id/10,9/29/2026 14:15,5600,4100,310,22,38,96,15,0\n\
+@reynahub,Reel,Ulasan jujur,https://contoh.id/11,9/30/2026 22:00,4100,3000,260,21,33,74,11,20\n\
+@reynahub,Reel,Behind the scenes,https://contoh.id/12,10/1/2026 10:05,8800,5900,470,33,58,160,26,15\n";
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use chrono::Datelike;
+
+    #[test]
+    fn sample_csv_parses_and_produces_all_visual_sections() {
+        let posts = parse_meta_csv(SAMPLE_CSV).expect("contoh CSV valid");
+        assert_eq!(posts.len(), 12);
+        assert!(unique_types(&posts).len() >= 3);
+        assert_eq!(hour_stats(&posts).len(), 4);
+        let kpi = compute_kpis(&posts);
+        assert!(kpi.views > 0.0 && kpi.interactions > 0.0);
+        assert!(insights(&posts).len() >= 4);
+    }
 
     fn sample_csv() -> &'static str {
         "Account username,Post type,Description,Permalink,Publish time,Views,Reach,Likes,Comments,Shares,Saves,Follows,Duration (sec)\n\

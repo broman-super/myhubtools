@@ -390,16 +390,6 @@ pub fn PdfMerger() -> Element {
 
     rsx! {
         div { class: "tool-doc tool-pdf-merger",
-            div { class: "card doc-card",
-                h3 { class: "doc-card-title", "PDFM Merger" }
-                p { class: "m-note",
-                    "Gabungkan beberapa file PDF lokal menjadi satu dokumen dengan urutan sesuai daftar. Barcode/QR dan halaman disalin apa adanya."
-                }
-                p { class: "m-note",
-                    "Hanya penggabungan inti: tanpa split, stamp, crop, N-up, anotasi, kompresi, parser label, atau konversi Office."
-                }
-            }
-
             if let Some((ok, text)) = notice_now {
                 div { class: if ok { "doc-notice ok" } else { "doc-notice err" }, role: if ok { "status" } else { "alert" },
                     span { "{text}" }
@@ -432,6 +422,7 @@ pub fn PdfMerger() -> Element {
                     }
                     button { class: "btn btn-secondary", r#type: "button", onclick: add_from_input, "Tambah" }
                 }
+                p { class: "m-note", "Hanya menggabungkan; tanpa split, stamp, crop, kompresi, atau konversi Office." }
                 if files_now.is_empty() {
                     div { class: "m-empty", "Belum ada file PDF. Pilih file lewat dialog atau masukkan path." }
                 } else {
@@ -501,7 +492,7 @@ pub fn PdfMerger() -> Element {
 
             if let Some(res) = result_now {
                 div { class: "card doc-card",
-                    h3 { class: "doc-card-title", "Hasil" }
+                    h3 { class: "doc-card-title", "Hasil Penggabungan" }
                     div { class: "summary-grid",
                         div { class: "card summary-card",
                             div { class: "summary-label", "Jumlah Halaman" }

@@ -1687,23 +1687,23 @@ pub fn SppdToolbox() -> Element {
                         }
 
                         div { class: "summary-grid",
-                            div { class: "card summary-card",
+                            div { class: "card summary-card kpi-accent", style: "border-left-color: var(--chart-1)",
                                 div { class: "summary-label", "Dana Awal" }
                                 div { class: "summary-value sppd-sum-value", "{format_uang(ringkasan.dana_awal)}" }
                             }
-                            div { class: "card summary-card",
+                            div { class: "card summary-card kpi-accent", style: "border-left-color: var(--chart-5)",
                                 div { class: "summary-label", "Total Alokasi Budget" }
                                 div { class: "summary-value sppd-sum-value", "{format_uang(ringkasan.total_budget)}" }
                             }
-                            div { class: "card summary-card",
+                            div { class: "card summary-card kpi-accent", style: "border-left-color: var(--chart-3)",
                                 div { class: "summary-label", "Transport" }
                                 div { class: "summary-value sppd-sum-value", "{format_uang(ringkasan.total_transport)}" }
                             }
-                            div { class: "card summary-card",
+                            div { class: "card summary-card kpi-accent", style: "border-left-color: var(--chart-7)",
                                 div { class: "summary-label", "Pengeluaran" }
                                 div { class: "summary-value sppd-sum-value", "{format_uang(ringkasan.total_pengeluaran)}" }
                             }
-                            div { class: "card summary-card",
+                            div { class: "card summary-card kpi-accent", style: if ringkasan.saldo < 0.0 { "border-left-color: var(--chart-4)" } else { "border-left-color: var(--chart-2)" },
                                 div { class: "summary-label", if ringkasan.saldo < 0.0 { "Saldo (minus)" } else { "Saldo" } }
                                 div { class: if ringkasan.saldo < 0.0 { "summary-value sppd-sum-value danger-text" } else { "summary-value sppd-sum-value" }, "{format_uang(ringkasan.saldo)}" }
                             }
@@ -2022,13 +2022,13 @@ pub fn SppdToolbox() -> Element {
                 rsx! {
                     div { class: "sppd-list-view",
                         div { class: "toolbar",
-                            button { class: "btn btn-primary", r#type: "button", onclick: move |_| open_new_event(s), "+ Buat Event Baru" }
-                            span { class: "m-note", "{events.len()} event tersimpan · auto-save lokal ke sppd.json saat menambah/mengubah data" }
+                            button { class: "btn btn-primary", r#type: "button", onclick: move |_| open_new_event(s), "Buat Event Baru" }
+                            span { class: "m-note", "{events.len()} event tersimpan · perubahan langsung disimpan ke sppd.json" }
                         }
                         if events.is_empty() {
                             div { class: "state-panel",
                                 p { class: "state-title", "Belum ada event SPPD" }
-                                p { "Klik \"+ Buat Event Baru\" untuk mencatat perjalanan dinas: nama kegiatan, kota tujuan, tanggal berangkat/pulang, lalu lengkapi budget, pengeluaran, dan checklist." }
+                                p { "Klik \"Buat Event Baru\" untuk mencatat perjalanan dinas, lalu lengkapi budget, pengeluaran, dan checklist." }
                             }
                         } else {
                             div { class: "sppd-event-grid",
@@ -2193,9 +2193,9 @@ pub fn SppdToolbox() -> Element {
         div { class: "tool-doc tool-sppd",
             div { class: "doc-head",
                 p { class: "m-sub",
-                    "SPPD Toolbox: kelola event perjalanan dinas, budget, transport, pengeluaran, dan checklist. Data tersimpan lokal di "
+                    "Data tersimpan lokal di "
                     code { "{storage_path().display()}" }
-                    " dengan struktur JSON yang sama seperti penyimpanan web."
+                    ". Ekspor ringkasan berupa HTML."
                 }
             }
 

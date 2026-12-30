@@ -53,12 +53,12 @@ pub fn Dashboard(
         LoadStatus::Loading => rsx! {
             div { class: "state-panel",
                 div { class: "spinner" }
-                p { "Memuat data roadmap..." }
+                p { "Memuat roadmap..." }
             }
         },
         LoadStatus::Failed(message) => rsx! {
             div { class: "state-panel error", role: "alert",
-                p { class: "state-title", "Gagal memuat data" }
+                p { class: "state-title", "Gagal memuat roadmap" }
                 p { "{message}" }
                 button {
                     class: "btn btn-primary",
@@ -81,9 +81,12 @@ pub fn Dashboard(
             .cloned()
             .collect();
             let empty_message = if query().trim().is_empty() {
-                "Belum ada project. Tambahkan project baru untuk mulai melacak roadmap.".to_string()
+                "Belum ada proyek. Tambahkan proyek baru untuk mulai melacak roadmap.".to_string()
             } else {
-                format!("Tidak ada hasil untuk \"{}\".", query().trim())
+                format!(
+                    "Tidak ada proyek yang cocok dengan \"{}\". Ubah atau hapus pencarian.",
+                    query().trim()
+                )
             };
 
             rsx! {
@@ -148,7 +151,6 @@ pub fn Dashboard(
                     }
                 }
 
-                h2 { class: "section-title", "Semua Project" }
                 if filtered.is_empty() {
                     div { class: "state-panel", "{empty_message}" }
                 } else {
@@ -168,10 +170,9 @@ pub fn Dashboard(
 
     rsx! {
         div { class: "dashboard",
-            div { class: "dashboard-header",
+            div { class: "dashboard-header rnd-list-head",
                 div {
-                    h1 { class: "dashboard-title", "Dashboard" }
-                    p { class: "dashboard-subtitle", "Ringkasan progres produk baru Divisi R&D." }
+                    h2 { class: "section-title", "Daftar Proyek" }
                 }
                 if ready {
                     button {

@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 
 use crate::config::{NWB_FUNCTION_URL, NWB_PUBLISHABLE_KEY};
 use crate::core::http::{friendly_error, http_client};
-use crate::tools::analytic::format_pct;
+use crate::tools::analytic::{chart_color, donut_arcs, format_pct, format_rp_compact, vertical_bars};
 use crate::tools::faktur::{format_int_dots, format_rp};
 
 // ---------------------------------------------------------------------------
@@ -791,6 +791,50 @@ fn pct_of(part: f64, total: f64) -> f64 {
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct FunnelStage {
+    pub label: &'static str,
+    pub count: usize,
+    pub pct: f64,
+    pub width_pct: f64,
+    pub color_var: &'static str,
+}
+
+/// Lima tahap funnel pesanan mengikuti web: masuk, lolos batal awal, tidak batal,
+/// tanpa retur/refund, berhasil. Lebar bentuk mengikuti proporsi piramida web.
+pub fn funnel_stages(f: &FunnelCounts) -> Vec<FunnelStage> {
+    let after_other = f.all.saturating_sub(f.cancel_other);
+    let stages: [(&'static str, usize, f64, &'static str); 5] = [
+        ("Total pesanan masuk", f.all, 100.0, "var(--funnel-1)"),
+        ("Setelah batal awal/lainnya", after_other, 84.0, "var(--funnel-2)"),
+        ("Pesanan tidak batal", f.active, 68.0, "var(--funnel-3)"),
+        ("Tanpa retur / refund", f.no_return, 52.0, "var(--funnel-4)"),
+        ("Pesanan berhasil", f.success, 36.0, "var(--funnel-5)"),
+    ];
+    stages
+        .iter()
+        .map(|(label, count, width_pct, color_var)| FunnelStage {
+            label,
+            count: *count,
+            pct: pct_of(*count as f64, f.all as f64),
+            width_pct: *width_pct,
+            color_var,
+        })
+        .collect()
+}
+
+/// Total pembayaran pesanan tidak batal per tanggal order (terurut naik).
+pub fn daily_sales(orders: &[NwbOrder]) -> Vec<(String, f64)> {
+    let mut map: BTreeMap<String, f64> = BTreeMap::new();
+    for o in orders.iter().filter(|o| !o.cancelled) {
+        if o.created.day.is_empty() {
+            continue;
+        }
+        *map.entry(o.created.day.clone()).or_insert(0.0) += o.amount;
+    }
+    map.into_iter().collect()
+}
+
 // ---------------------------------------------------------------------------
 // Klien HTTP Edge Function
 // ---------------------------------------------------------------------------
@@ -903,14 +947,14 @@ pub fn Nwb() -> Element {
             } else if loading_now {
                 div { class: "state-panel",
                     div { class: "spinner" }
-                    p { "Memuat ruang kerja dari Supabase..." }
+                    p { "Memuat ruang kerja NWB..." }
                 }
             } else {
                 div { class: "card doc-card activity-login",
                     div {
-                        h2 { class: "activity-title", "NWB Analytics" }
+                        h2 { class: "activity-title", "Masuk ke ruang kerja" }
                         p { class: "m-note",
-                            "Ruang kerja dilindungi password akses. Masukkan password untuk membaca snapshot terbaru dari Edge Function nwb-api (read-only)."
+                            "Masukkan password akses untuk membaca snapshot NWB terbaru (read-only)."
                         }
                     }
                     form {
@@ -929,10 +973,10 @@ pub fn Nwb() -> Element {
                         }
                         div { class: "doc-actions",
                             button { class: "btn btn-primary", r#type: "submit", disabled: loading_now,
-                                if loading_now { "Membuka..." } else { "Buka" }
+                                if loading_now { "Membuka..." } else { "Buka ruang kerja" }
                             }
                             span { class: "m-note",
-                                "Password tidak disimpan ke disk dan tidak dicatat; hanya dikirim lewat header x-nwb-password."
+                                "Password tidak disimpan ke disk dan hanya dipakai untuk permintaan ini."
                             }
                         }
                     }
@@ -995,7 +1039,7 @@ fn WorkspaceView(props: WorkspaceViewProps) -> Element {
     } else {
         0.0
     };
-    let cards: Vec<(String, String, String)> = vec![
+    let cards: Vec<(String, String, String, &'static str)> = vec![
         (
             "Pesanan Unik".to_string(),
             format_int_dots(m.orders as i64),
@@ -1005,6 +1049,7 @@ fn WorkspaceView(props: WorkspaceViewProps) -> Element {
                 format_int_dots(m.cancelled as i64),
                 format_int_dots(m.paid as i64)
             ),
+            "var(--chart-1)",
         ),
         (
             "Pembayaran Tidak Batal".to_string(),
@@ -1014,6 +1059,7 @@ fn WorkspaceView(props: WorkspaceViewProps) -> Element {
                 format_rp(m.buyer_gross),
                 format_rp(m.cancel_value)
             ),
+            "var(--chart-6)",
         ),
         (
             "Unit Bersih".to_string(),
@@ -1023,6 +1069,7 @@ fn WorkspaceView(props: WorkspaceViewProps) -> Element {
                 format_int_dots(m.qty.round() as i64),
                 format_int_dots(m.returned as i64)
             ),
+            "var(--chart-1)",
         ),
         (
             "Pengembalian Dana".to_string(),
@@ -1031,8 +1078,14 @@ fn WorkspaceView(props: WorkspaceViewProps) -> Element {
                 "Refund batal {} | nilai retur terpisah",
                 format_rp(m.cancel_refund)
             ),
+            "var(--chart-4)",
         ),
-        ("Perkiraan Laba".to_string(), profit_value, profit_sub),
+        (
+            "Perkiraan Laba".to_string(),
+            profit_value,
+            profit_sub,
+            if m.profit_known && m.profit < 0.0 { "var(--chart-4)" } else { "var(--chart-2)" },
+        ),
         (
             "Pendapatan Penjual".to_string(),
             format_rp(m.seller_net),
@@ -1041,6 +1094,7 @@ fn WorkspaceView(props: WorkspaceViewProps) -> Element {
                 format_rp(m.gross),
                 format_rp(m.discount)
             ),
+            "var(--chart-2)",
         ),
         (
             "HPP Tercatat".to_string(),
@@ -1050,6 +1104,7 @@ fn WorkspaceView(props: WorkspaceViewProps) -> Element {
                 format_pct(m.coverage * 100.0),
                 format_rp(m.fee)
             ),
+            "var(--chart-3)",
         ),
         (
             "Rata-rata Pesanan".to_string(),
@@ -1059,6 +1114,7 @@ fn WorkspaceView(props: WorkspaceViewProps) -> Element {
                 format_int_dots(m.active as i64),
                 format_int_dots(ws.orders.iter().filter(|o| o.pay == "COD" && !o.cancelled).count() as i64)
             ),
+            "var(--chart-5)",
         ),
     ];
 
@@ -1073,9 +1129,41 @@ fn WorkspaceView(props: WorkspaceViewProps) -> Element {
         ("Belum selesai tanpa retur", f.pending),
         ("Pesanan berhasil", f.success),
     ];
+    let funnel_stage_rows = funnel_stages(&f);
     let produk_tampil = prods.iter().take(25).cloned().collect::<Vec<_>>();
     let produk_more = prods.len().saturating_sub(25);
     let produk_more_note = format!("Menampilkan 25 produk teratas dari {} produk.", prods.len());
+    let produk_max_net = produk_tampil
+        .iter()
+        .map(|p| p.net.abs())
+        .fold(0.0_f64, f64::max)
+        .max(1.0);
+
+    let daily = daily_sales(&ws.orders);
+    let daily_tail_start = daily.len().saturating_sub(21);
+    let daily_tail = daily[daily_tail_start..].to_vec();
+    let daily_values: Vec<f64> = daily_tail.iter().map(|(_, v)| *v).collect();
+    let daily_bars = vertical_bars(&daily_values, 620.0, 130.0, 6.0);
+    let daily_max = daily_values.iter().fold(0.0_f64, |acc, v| acc.max(*v));
+    let daily_x_labels: Vec<(f64, String)> = {
+        let n = daily_bars.len();
+        let picks: Vec<usize> = if n == 0 {
+            Vec::new()
+        } else if n == 1 {
+            vec![0]
+        } else {
+            vec![0, n / 2, n - 1]
+        };
+        picks
+            .into_iter()
+            .filter_map(|i| {
+                let bar = daily_bars.get(i)?;
+                let (day, _) = daily_tail.get(i)?;
+                let short = day.get(5..).unwrap_or(day).to_string();
+                Some((bar.x + bar.w / 2.0 + 10.0, short))
+            })
+            .collect()
+    };
 
     let mut platform_acc: BTreeMap<String, (f64, usize)> = BTreeMap::new();
     let mut status_acc: BTreeMap<String, usize> = BTreeMap::new();
@@ -1097,17 +1185,21 @@ fn WorkspaceView(props: WorkspaceViewProps) -> Element {
         .map(|(k, (amount, count))| (k, amount, count))
         .collect();
     platform_rows.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(Ordering::Equal).then(a.0.cmp(&b.0)));
-    let platform_max = platform_rows.iter().map(|r| r.1.abs()).fold(0.0_f64, f64::max).max(1.0);
-    let platform_bars: Vec<(String, f64, usize, f64, String)> = platform_rows
+    let platform_values: Vec<f64> = platform_rows.iter().map(|r| r.1).collect();
+    let (platform_arcs, platform_circ) = donut_arcs(&platform_values, 42.0);
+    let platform_donut: Vec<(String, f64, f64, f64, &'static str, String, usize)> = platform_arcs
         .iter()
-        .map(|(name, amount, count)| {
-            (
+        .filter_map(|arc| {
+            let (name, amount, count) = platform_rows.get(arc.index)?;
+            Some((
                 name.clone(),
-                *amount,
-                *count,
-                amount.abs() / platform_max * 100.0,
+                arc.pct,
+                arc.len,
+                arc.offset,
+                chart_color(arc.index),
                 format_rp(*amount),
-            )
+                *count,
+            ))
         })
         .collect();
     let mut status_rows: Vec<(String, usize)> = status_acc.into_iter().collect();
@@ -1118,23 +1210,23 @@ fn WorkspaceView(props: WorkspaceViewProps) -> Element {
         div { class: "card doc-card activity-head",
             div { class: "activity-user",
                 div {
-                    div { class: "activity-name", "NWB Analytics - Ringkasan Bisnis" }
+                    div { class: "activity-name", "Ringkasan Bisnis" }
                     div { class: "m-note", "{title_meta}" }
                     div { class: "m-note",
-                        "Tampilan read-only dari snapshot ruang kerja; tanpa impor data, ubah HPP/pengaturan, ekspor, atau simpan cloud."
+                        "Snapshot read-only; tanpa impor data, ubah HPP/pengaturan, ekspor, atau simpan cloud."
                     }
                 }
             }
             div { class: "doc-actions",
                 button { class: "btn btn-secondary btn-sm", r#type: "button", onclick: move |_| on_logout.call(()),
-                    "Kunci / Keluar"
+                    "Keluar"
                 }
             }
         }
 
         div { class: "summary-grid",
-            for (i, (label, value, sub)) in cards.iter().enumerate() {
-                div { key: "{i}", class: "card summary-card",
+            for (i, (label, value, sub, accent)) in cards.iter().enumerate() {
+                div { key: "{i}", class: "card summary-card kpi-accent", style: "border-left-color: {accent}",
                     div { class: "summary-label", "{label}" }
                     div { class: "summary-value", "{value}" }
                     div { class: "m-note", "{sub}" }
@@ -1143,10 +1235,25 @@ fn WorkspaceView(props: WorkspaceViewProps) -> Element {
         }
 
         div { class: "card m-section",
-            h3 { class: "m-section-title", "Alur Pesanan" }
+            h3 { class: "m-section-title",
+                "Alur Pesanan"
+                span { class: "m-section-hint", " (5 tahap, % dari total pesanan masuk)" }
+            }
             if ws.orders.is_empty() {
                 div { class: "m-note", "Ruang kerja kosong (0 pesanan)." }
             } else {
+                div { class: "funnel-visual",
+                    for stage in funnel_stage_rows.iter() {
+                        div { key: "{stage.label}", class: "funnel-stage",
+                            style: "--f-color: {stage.color_var}; width: {stage.width_pct:.0}%;",
+                            title: "{stage.label}: {format_int_dots(stage.count as i64)} pesanan ({format_pct(stage.pct)})",
+                            span { class: "funnel-stage-label", "{stage.label}" }
+                            strong { "{format_int_dots(stage.count as i64)}" }
+                            span { class: "funnel-rate", "{format_pct(stage.pct)}" }
+                        }
+                    }
+                }
+                div { class: "m-note", "Total batal {format_int_dots(f.cancelled as i64)} pesanan: {format_int_dots(f.cancel_other as i64)} batal awal/lainnya dan {format_int_dots(f.cancel_shipping as i64)} terkait pengiriman." }
                 div { class: "table-wrap",
                     table { class: "data-table",
                         thead {
@@ -1166,6 +1273,43 @@ fn WorkspaceView(props: WorkspaceViewProps) -> Element {
                             }
                         }
                     }
+                }
+            }
+        }
+
+        div { class: "card m-section",
+            h3 { class: "m-section-title",
+                "Tren Penjualan Harian"
+                span { class: "m-section-hint", " (pembayaran pesanan tidak batal per tanggal order)" }
+            }
+            if daily_tail.is_empty() {
+                div { class: "m-note", "Belum ada pesanan tidak batal untuk grafik tren." }
+            } else {
+                div { class: "chart-scroll",
+                    svg { class: "chart-svg", view_box: "0 0 640 175", role: "img",
+                        title { "Grafik tren penjualan harian" }
+                        for (i, bar) in daily_bars.iter().enumerate() {
+                            {
+                                let (day, amount) = daily_tail.get(i).cloned().unwrap_or((String::new(), 0.0));
+                                let tip = format!("{day}: {}", format_rp(amount));
+                                rsx! {
+                                    g { key: "{day}",
+                                        rect { x: "{bar.x + 10.0:.1}", y: "{bar.y + 14.0:.1}", width: "{bar.w:.1}", height: "{bar.h:.1}", rx: "3", fill: "var(--chart-1)",
+                                            title { "{tip}" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        line { x1: "10", y1: "144", x2: "630", y2: "144", stroke: "var(--border)", stroke_width: "1" }
+                        text { x: "10", y: "12", class: "chart-axis-text", "Maks {format_rp_compact(daily_max)}" }
+                        for (x, label) in daily_x_labels.iter() {
+                            text { x: "{x:.1}", y: "164", text_anchor: "middle", class: "chart-axis-text", "{label}" }
+                        }
+                    }
+                }
+                if daily.len() > 21 {
+                    div { class: "m-note", "Menampilkan 21 hari terakhir dari {daily.len()} hari bertransaksi." }
                 }
             }
         }
@@ -1194,18 +1338,33 @@ fn WorkspaceView(props: WorkspaceViewProps) -> Element {
                             }
                             tbody {
                                 for p in produk_tampil.iter() {
-                                    tr { key: "{p.key}",
-                                        td { class: "cap-cell", title: "{p.key}", "{p.key}" }
-                                        td { class: "cap-cell", title: "{p.name}", "{p.name}" }
-                                        td { class: "num", "{format_int_dots(p.qty.round() as i64)}" }
-                                        td { class: "num", "{format_int_dots(p.ret.round() as i64)}" }
-                                        td { class: "num", "{format_rp(p.net)}" }
-                                        td { class: "num", "{format_pct(pct_of(p.covered, p.qty))}" }
-                                        td { class: "num",
-                                            if p.known {
-                                                {format_rp(p.profit)}
-                                            } else {
-                                                "Belum lengkap"
+                                    {
+                                        let net_pct = (p.net.max(0.0) / produk_max_net * 100.0).clamp(0.0, 100.0);
+                                        let profit_class = if p.known && p.profit < 0.0 { "num val-danger" } else if p.known && p.profit > 0.0 { "num val-success" } else { "num" };
+                                        let ret_class = if p.ret > 0.0 { "num val-danger" } else { "num" };
+                                        let cov_class = if p.covered < p.qty { "num val-danger" } else { "num" };
+                                        rsx! {
+                                            tr { key: "{p.key}",
+                                                td { class: "cap-cell", title: "{p.key}", "{p.key}" }
+                                                td { class: "cap-cell", title: "{p.name}", "{p.name}" }
+                                                td { class: "num", "{format_int_dots(p.qty.round() as i64)}" }
+                                                td { class: "{ret_class}", "{format_int_dots(p.ret.round() as i64)}" }
+                                                td { class: "num",
+                                                    div { class: "cell-bar",
+                                                        span { class: "m-hbar-track",
+                                                            i { style: "width: {net_pct:.1}%" }
+                                                        }
+                                                        span { "{format_rp(p.net)}" }
+                                                    }
+                                                }
+                                                td { class: "{cov_class}", "{format_pct(pct_of(p.covered, p.qty))}" }
+                                                td { class: "{profit_class}",
+                                                    if p.known {
+                                                        {format_rp(p.profit)}
+                                                    } else {
+                                                        "Belum lengkap"
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -1221,18 +1380,35 @@ fn WorkspaceView(props: WorkspaceViewProps) -> Element {
 
             div { class: "card m-section",
                 h3 { class: "m-section-title", "Marketplace & Status Pesanan" }
-                if platform_bars.is_empty() {
+                if platform_donut.is_empty() {
                     div { class: "m-note", "Tidak ada pesanan tidak batal." }
                 } else {
-                    for (nama, _amount, count, width, value_text) in platform_bars.iter() {
-                        div { key: "{nama}", class: "m-hbar",
-                            span { class: "m-hbar-label", "{nama}" }
-                            div { class: "m-hbar-track",
-                                i { style: "width: {width:.1}%" }
+                    div { class: "donut-wrap",
+                        svg { class: "donut-svg", view_box: "0 0 120 120", role: "img",
+                            title { "Komposisi pembayaran per marketplace" }
+                            circle { cx: "60", cy: "60", r: "42", fill: "none", stroke: "var(--muted)", stroke_width: "16" }
+                            for seg in platform_donut.iter() {
+                                circle {
+                                    key: "{seg.0}",
+                                    cx: "60", cy: "60", r: "42", fill: "none",
+                                    stroke: "{seg.4}", stroke_width: "16",
+                                    stroke_dasharray: "{seg.2:.2} {platform_circ:.2}",
+                                    stroke_dashoffset: "{-seg.3:.2}",
+                                    transform: "rotate(-90 60 60)"
+                                }
                             }
-                            strong { class: "m-hbar-val", "{value_text}" }
+                            text { x: "60", y: "56", text_anchor: "middle", class: "donut-center-label", "Marketplace" }
+                            text { x: "60", y: "72", text_anchor: "middle", class: "donut-center-value", "{platform_donut.len()} kanal" }
                         }
-                        div { class: "m-note", "{format_int_dots(*count as i64)} pesanan tidak batal" }
+                        div { class: "donut-legend",
+                            for (nama, pct, _len, _offset, color, amount_text, count) in platform_donut.iter() {
+                                div { key: "{nama}", class: "donut-legend-row",
+                                    i { style: "background: {color}" }
+                                    span { class: "cap-cell", title: "{nama}", "{nama} · {count} pesanan" }
+                                    strong { "{format_pct(*pct)} · {amount_text}" }
+                                }
+                            }
+                        }
                     }
                 }
                 div { class: "m-note", "Status pesanan:" }
@@ -1544,5 +1720,41 @@ mod tests {
         assert_eq!(format_bytes(Some(2048.0)), "2,0 KB");
         assert_eq!(format_bytes(Some(2_097_152.0)), "2,0 MB");
         assert_eq!(format_bytes(None), "-");
+    }
+
+    #[test]
+    fn funnel_stages_follow_five_step_pyramid_and_percentages() {
+        let ws = parse_workspace(&sample_workspace()).expect("valid");
+        let f = funnel(&ws.orders);
+        let stages = funnel_stages(&f);
+        assert_eq!(stages.len(), 5);
+        assert_eq!(stages[0].label, "Total pesanan masuk");
+        assert_eq!(stages[0].count, 3);
+        assert!((stages[0].pct - 100.0).abs() < 1e-6);
+        assert_eq!(stages[1].count, 2, "setelah batal awal/lainnya");
+        assert_eq!(stages[2].count, 2, "tidak batal");
+        assert_eq!(stages[3].count, 1, "tanpa retur/refund");
+        assert_eq!(stages[4].count, 1, "berhasil");
+        assert!((stages[4].pct - 100.0 / 3.0).abs() < 1e-6);
+        assert!(stages.windows(2).all(|w| w[0].width_pct > w[1].width_pct));
+        assert_eq!(stages[4].color_var, "var(--funnel-5)");
+
+        let empty = funnel_stages(&FunnelCounts::default());
+        assert!(empty.iter().all(|s| s.count == 0 && s.pct == 0.0));
+    }
+
+    #[test]
+    fn daily_sales_sums_active_orders_by_day() {
+        let ws = parse_workspace(&sample_workspace()).expect("valid");
+        let daily = daily_sales(&ws.orders);
+        assert_eq!(
+            daily,
+            vec![
+                ("2026-01-05".to_string(), 100000.0),
+                ("2026-01-12".to_string(), 50000.0),
+            ],
+            "pesanan batal tanggal 13 tidak dihitung"
+        );
+        assert!(daily_sales(&[]).is_empty());
     }
 }

@@ -1289,12 +1289,6 @@ pub fn Latch() -> Element {
 
     rsx! {
         div { class: "tool-latch",
-            div { class: "latch-head",
-                p { class: "m-sub",
-                    "Portal pengumpul dan manajemen tautan berkas penting kebutuhan operasional. Data dibaca dan ditulis ke Supabase yang sama dengan web LATCH."
-                }
-            }
-
             if !announcement_now.is_empty() && is_ready {
                 div { class: "latch-announce", "{announcement_now}" }
             }

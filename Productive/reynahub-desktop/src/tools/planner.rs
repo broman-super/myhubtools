@@ -1,3 +1,4 @@
+use chrono::{Datelike, NaiveDate};
 use dioxus::prelude::*;
 use serde_json::{json, Value};
 
@@ -9,6 +10,11 @@ pub const DEFAULT_TASK_COLOR: &str = "#6366f1";
 pub const DEFAULT_EVENT_COLOR: &str = "#14b8a6";
 pub const DEFAULT_REMINDER_COLOR: &str = "#f59e0b";
 pub const CHANNEL_TAGS: [&str; 6] = ["Instagram", "Whatsapp", "Tiktok", "Shopee", "Web", "Event"];
+pub const HARI_HEADERS: [&str; 7] = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+pub const BULAN_ID: [&str; 12] = [
+    "Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September",
+    "Oktober", "November", "Desember",
+];
 
 // ---------------------------------------------------------------------------
 // Logika murni (diuji unit test)
@@ -495,6 +501,98 @@ pub fn summarize(items: &[PlannerItem], today: &str) -> PlannerSummary {
     sum
 }
 
+/// Geser bulan kalender (delta negatif = mundur); bulan 1..=12.
+pub fn shift_month(year: i32, month: u32, delta: i32) -> (i32, u32) {
+    let m = month.clamp(1, 12) as i32 - 1;
+    let total = year * 12 + m + delta;
+    let y = total.div_euclid(12);
+    let m0 = total.rem_euclid(12) as u32;
+    (y, m0 + 1)
+}
+
+/// Matriks bulan Senin–Minggu: 5–6 baris, sel kosong = `None`.
+pub fn month_matrix(year: i32, month: u32) -> Vec<Vec<Option<NaiveDate>>> {
+    let Some(first) = NaiveDate::from_ymd_opt(year, month.clamp(1, 12), 1) else {
+        return Vec::new();
+    };
+    let lead = first.weekday().num_days_from_monday() as usize;
+    let dim = days_in_month_for(year, month.clamp(1, 12)) as usize;
+    let weeks = ((lead + dim + 6) / 7).clamp(5, 6);
+    let mut cells: Vec<Option<NaiveDate>> = Vec::with_capacity(weeks * 7);
+    for _ in 0..lead {
+        cells.push(None);
+    }
+    for day in 1..=dim {
+        cells.push(NaiveDate::from_ymd_opt(year, month.clamp(1, 12), day as u32));
+    }
+    while cells.len() < weeks * 7 {
+        cells.push(None);
+    }
+    cells.chunks(7).map(|c| c.to_vec()).collect()
+}
+
+fn days_in_month_for(year: i32, month: u32) -> u32 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 {
+                29
+            } else {
+                28
+            }
+        }
+        _ => 30,
+    }
+}
+
+/// Agenda yang rentang tanggalnya mencakup hari `YYYY-MM-DD`.
+pub fn item_spans_day(item: &PlannerItem, day: &str) -> bool {
+    let day = day.trim();
+    let start = item.date.trim();
+    if day.len() < 10 || start.len() < 10 {
+        return false;
+    }
+    let end_raw = item.effective_end().trim();
+    let end = if end_raw.len() >= 10 && end_raw >= start {
+        end_raw
+    } else {
+        start
+    };
+    day >= start && day <= end
+}
+
+pub fn items_on_day<'a>(items: &'a [PlannerItem], day: &str) -> Vec<&'a PlannerItem> {
+    let mut out: Vec<&PlannerItem> = items.iter().filter(|it| item_spans_day(it, day)).collect();
+    sort_items(&mut out);
+    out
+}
+
+/// Posisi bar timeline (kolom 1-based, panjang hari) yang dipotong ke rentang bulan tampil.
+pub fn timeline_span(
+    item_start: &str,
+    item_end: &str,
+    month_start: &str,
+    month_end: &str,
+) -> Option<(u32, u32)> {
+    let start = parse_ymd(item_start)?;
+    let raw_end = if item_end.trim().is_empty() { item_start } else { item_end };
+    let end = parse_ymd(raw_end).unwrap_or(start).max(start);
+    let m_start = parse_ymd(month_start)?;
+    let m_end = parse_ymd(month_end)?;
+    if end < m_start || start > m_end {
+        return None;
+    }
+    let clamped_start = start.max(m_start);
+    let clamped_end = end.min(m_end);
+    if clamped_end < clamped_start {
+        return None;
+    }
+    let col = (clamped_start - m_start).num_days() + 1;
+    let span = (clamped_end - clamped_start).num_days() + 1;
+    Some((col as u32, span as u32))
+}
+
 pub fn validate_task_fields(title: &str, date: &str, enddate: &str) -> Result<(), String> {
     if title.trim().is_empty() {
         return Err("Judul task wajib diisi.".to_string());
@@ -708,6 +806,9 @@ struct PlannerSignals {
     delete_kind: Signal<ItemKind>,
     deleting: Signal<bool>,
     toggling: Signal<Option<String>>,
+    cal_year: Signal<i32>,
+    cal_month: Signal<u32>,
+    selected_day: Signal<Option<String>>,
 }
 
 impl PlannerSignals {
@@ -954,6 +1055,9 @@ fn priority_badge_class(priority: &str) -> &'static str {
 
 #[component]
 pub fn TaskSpace() -> Element {
+    let today_init = today_wib();
+    let today_date = parse_ymd(&today_init)
+        .unwrap_or_else(|| NaiveDate::from_ymd_opt(2026, 1, 1).expect("tanggal fallback valid"));
     let mut s = PlannerSignals {
         state: use_signal(|| LoadState::Loading),
         items: use_signal(Vec::<PlannerItem>::new),
@@ -977,6 +1081,9 @@ pub fn TaskSpace() -> Element {
         delete_kind: use_signal(|| ItemKind::Task),
         deleting: use_signal(|| false),
         toggling: use_signal(|| None::<String>),
+        cal_year: use_signal(|| today_date.year()),
+        cal_month: use_signal(|| today_date.month()),
+        selected_day: use_signal(|| None::<String>),
     };
 
     use_effect(move || load_data(s));
@@ -998,7 +1105,11 @@ pub fn TaskSpace() -> Element {
         from: (s.f_from)(),
         to: (s.f_to)(),
     };
-    let filtered = filter_items(&items_now, &filter, &today);
+    let selected_day_now = (s.selected_day)();
+    let mut filtered = filter_items(&items_now, &filter, &today);
+    if let Some(day) = selected_day_now.as_ref() {
+        filtered.retain(|item| item_spans_day(item, day));
+    }
     let summary = summarize(&items_now, &today);
     let q_now = (s.q)();
     let f_type_now = (s.f_type)();
@@ -1013,14 +1124,40 @@ pub fn TaskSpace() -> Element {
     let form_done_now = (s.form_done)();
     let form_priority_now = (s.form_priority)();
 
+    let cal_year_now = (s.cal_year)();
+    let cal_month_now = (s.cal_month)();
+    let matrix = month_matrix(cal_year_now, cal_month_now);
+    let cal_dates: Vec<NaiveDate> = matrix.iter().flatten().filter_map(|c| *c).collect();
+    let month_first = cal_dates.iter().min().copied();
+    let month_last = cal_dates.iter().max().copied();
+    let month_start_str = month_first.map(|d| d.format("%Y-%m-%d").to_string()).unwrap_or_default();
+    let month_end_str = month_last.map(|d| d.format("%Y-%m-%d").to_string()).unwrap_or_default();
+    let days_count = month_last.map(|d| d.day() as usize).unwrap_or(30);
+    let month_label = format!(
+        "{} {}",
+        BULAN_ID[(cal_month_now.clamp(1, 12) - 1) as usize],
+        cal_year_now
+    );
+    let (prev_year, prev_month) = shift_month(cal_year_now, cal_month_now, -1);
+    let (next_year, next_month) = shift_month(cal_year_now, cal_month_now, 1);
+    let mut timeline_items: Vec<&PlannerItem> = items_now
+        .iter()
+        .filter(|it| {
+            timeline_span(&it.date, it.effective_end(), &month_start_str, &month_end_str).is_some()
+        })
+        .collect();
+    sort_items(&mut timeline_items);
+    let timeline_total = timeline_items.len();
+    timeline_items.truncate(10);
+
     rsx! {
         div { class: "tool-doc tool-planner",
             div { class: "card doc-card",
                 div { class: "doc-actions",
                     div { style: "flex:1; min-width:200px;",
-                        div { class: "activity-name", "TaskSpace Planner" }
+                        div { class: "activity-name", "Kalender & Agenda" }
                         p { class: "m-note",
-                            "Agenda tim dari Google Sheets lewat GAS yang sama dengan web (task, campaign, event, reminder)."
+                            "Agenda dari Google Sheets: task, campaign, event, dan reminder."
                         }
                     }
                     button { class: "btn btn-secondary btn-sm", r#type: "button",
@@ -1063,6 +1200,189 @@ pub fn TaskSpace() -> Element {
                 div { class: "card summary-card",
                     div { class: "summary-label", "Terlambat" }
                     div { class: "summary-value", "{summary.overdue}" }
+                }
+            }
+
+            div { class: "card m-section",
+                div { class: "planner-cal-head",
+                    div { class: "planner-cal-title", "{month_label}" }
+                    div { class: "planner-cal-nav",
+                        button { class: "btn btn-secondary btn-sm", r#type: "button",
+                            onclick: move |_| {
+                                s.cal_year.set(prev_year);
+                                s.cal_month.set(prev_month);
+                                s.selected_day.set(None);
+                            }, "Bulan Lalu"
+                        }
+                        button { class: "btn btn-secondary btn-sm", r#type: "button",
+                            onclick: move |_| {
+                                s.cal_year.set(today_date.year());
+                                s.cal_month.set(today_date.month());
+                                s.selected_day.set(None);
+                            }, "Hari ini"
+                        }
+                        button { class: "btn btn-secondary btn-sm", r#type: "button",
+                            onclick: move |_| {
+                                s.cal_year.set(next_year);
+                                s.cal_month.set(next_month);
+                                s.selected_day.set(None);
+                            }, "Bulan Depan"
+                        }
+                    }
+                }
+                if let Some(day) = selected_day_now.as_ref() {
+                    div { class: "planner-cal-note",
+                        span { "Filter tanggal aktif: {day} (klik tanggal lagi untuk melepas)" }
+                        button { class: "btn btn-ghost btn-sm", r#type: "button",
+                            onclick: move |_| s.selected_day.set(None), "Tampilkan semua tanggal"
+                        }
+                    }
+                } else {
+                    div { class: "planner-cal-note", "Klik tanggal untuk memfilter daftar agenda. Warna chip mengikuti warna agenda." }
+                }
+                div { class: "planner-cal-grid",
+                    for dow in HARI_HEADERS.iter() {
+                        span { key: "{dow}", class: "planner-cal-dow", "{dow}" }
+                    }
+                    for (row_idx, week) in matrix.iter().enumerate() {
+                        for (col_idx, cell) in week.iter().enumerate() {
+                            match cell {
+                                Some(date) => {
+                                    let date_str = date.format("%Y-%m-%d").to_string();
+                                    let is_today = date_str == today;
+                                    let is_weekend = col_idx >= 5;
+                                    let is_selected = selected_day_now.as_deref() == Some(date_str.as_str());
+                                    let day_items = items_on_day(&items_now, &date_str);
+                                    let chip_rows: Vec<(String, String, String, bool)> = day_items
+                                        .iter()
+                                        .take(3)
+                                        .enumerate()
+                                        .map(|(idx, item)| {
+                                            (
+                                                format!("{}-{idx}", item.id),
+                                                item.title.clone(),
+                                                item.color.clone(),
+                                                effective_done(item, &today),
+                                            )
+                                        })
+                                        .collect();
+                                    let more_count = day_items.len().saturating_sub(3);
+                                    let cell_class = format!(
+                                        "planner-cal-cell{}{}{}",
+                                        if is_today { " today" } else { "" },
+                                        if is_weekend { " weekend" } else { "" },
+                                        if is_selected { " selected" } else { "" },
+                                    );
+                                    let click_date = date_str.clone();
+                                    let title_tip = format!(
+                                        "{}: {} agenda",
+                                        date_str,
+                                        day_items.len()
+                                    );
+                                    rsx! {
+                                        button {
+                                            key: "{date_str}",
+                                            r#type: "button",
+                                            class: "{cell_class}",
+                                            title: "{title_tip}",
+                                            aria_label: "Pilih tanggal {date_str}",
+                                            onclick: move |_| {
+                                                let same = (s.selected_day)().as_deref() == Some(click_date.as_str());
+                                                if same {
+                                                    s.selected_day.set(None);
+                                                } else {
+                                                    s.selected_day.set(Some(click_date.clone()));
+                                                }
+                                            },
+                                            span { class: "planner-cal-num", "{date.day()}" }
+                                            span { class: "planner-cal-chips",
+                                                for (chip_key, title, color, done) in chip_rows.iter() {
+                                                    span {
+                                                        key: "{chip_key}",
+                                                        class: if *done { "planner-cal-chip done" } else { "planner-cal-chip" },
+                                                        style: "background: {color}",
+                                                        title: "{title}",
+                                                        "{title}"
+                                                    }
+                                                }
+                                            }
+                                            if more_count > 0 {
+                                                span { class: "planner-cal-more", "+{more_count} lainnya" }
+                                            }
+                                        }
+                                    }
+                                }
+                                None => rsx! {
+                                    div { key: "empty-{row_idx}-{col_idx}", class: "planner-cal-cell empty" }
+                                },
+                            }
+                        }
+                    }
+                }
+            }
+
+            div { class: "card m-section",
+                h3 { class: "m-section-title",
+                    "Timeline {month_label}"
+                    span { class: "m-section-hint", " (bar agenda yang beririsan dengan bulan ini)" }
+                }
+                if timeline_items.is_empty() {
+                    div { class: "m-note", "Tidak ada agenda dengan rentang tanggal di bulan ini." }
+                } else {
+                    div { class: "planner-tl",
+                        div { class: "planner-tl-row",
+                            span { class: "planner-tl-label", "Agenda" }
+                            div { class: "planner-tl-days", style: "grid-template-columns: repeat({days_count}, minmax(0, 1fr));",
+                                for day in 1..=days_count {
+                                    {
+                                        let day_date = month_first.and_then(|first| {
+                                            first.checked_add_days(chrono::Days::new((day - 1) as u64))
+                                        });
+                                        let is_weekend = day_date
+                                            .map(|d| d.weekday().num_days_from_monday() >= 5)
+                                            .unwrap_or(false);
+                                        let is_today = day_date
+                                            .map(|d| d.format("%Y-%m-%d").to_string() == today)
+                                            .unwrap_or(false);
+                                        let cls = format!(
+                                            "planner-tl-day{}{}",
+                                            if is_weekend { " weekend" } else { "" },
+                                            if is_today { " today" } else { "" },
+                                        );
+                                        rsx! {
+                                            span { key: "h-{day}", class: "{cls}", "{day}" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        for (idx, item) in timeline_items.iter().enumerate() {
+                            {
+                                let span = timeline_span(&item.date, item.effective_end(), &month_start_str, &month_end_str);
+                                let tip = format!("{} · {} · {}", item.kind.label(), item.title, item.effective_end());
+                                rsx! {
+                                    div { key: "tl-{idx}-{item.kind.key()}-{item.id}", class: "planner-tl-row",
+                                        span { class: "planner-tl-label", title: "{item.title}",
+                                            "{item.kind.label()}: {item.title}"
+                                        }
+                                        div { class: "planner-tl-track", style: "grid-template-columns: repeat({days_count}, minmax(0, 1fr));",
+                                            if let Some((col, span_days)) = span {
+                                                span { class: "planner-tl-bar",
+                                                    style: "grid-column: {col} / span {span_days}; background: {item.color};",
+                                                    title: "{tip}",
+                                                    "{item.title}"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if timeline_total > 10 {
+                        div { class: "m-note", "Menampilkan 10 dari {timeline_total} agenda di bulan ini." }
+                    }
+                    div { class: "m-note", "Timeline hanya pratinjau; daftar lengkap dan aksi ada di Agenda di bawah." }
                 }
             }
 
@@ -1291,7 +1611,7 @@ pub fn TaskSpace() -> Element {
                                                                         if is_toggling {
                                                                             "Menyimpan..."
                                                                         } else if done {
-                                                                            "Buka Kembali"
+                                                                            "Tandai Belum Selesai"
                                                                         } else {
                                                                             "Tandai Selesai"
                                                                         }
@@ -1617,5 +1937,69 @@ mod tests {
         assert!(is_campaign_like(&json!({"nama": "Acara", "tipe": "Campaign"})));
         assert!(!is_campaign_like(&json!({"title": "Cek stok", "tag": "Gudang"})));
         assert!(!is_campaign_like(&json!({"title": "IG", "tag": ""})));
+    }
+
+    #[test]
+    fn month_matrix_handles_leap_year_offsets_and_six_weeks() {
+        let feb2024 = month_matrix(2024, 2);
+        assert_eq!(feb2024.len(), 5);
+        assert!(feb2024.iter().all(|w| w.len() == 7));
+        let dates: Vec<NaiveDate> = feb2024.iter().flatten().filter_map(|c| *c).collect();
+        assert_eq!(dates.len(), 29);
+        assert!(dates.contains(&NaiveDate::from_ymd_opt(2024, 2, 29).expect("valid")));
+        assert_eq!(feb2024[0][3], Some(NaiveDate::from_ymd_opt(2024, 2, 1).expect("valid")));
+
+        let feb2026 = month_matrix(2026, 2);
+        assert_eq!(feb2026.len(), 5);
+        assert!(feb2026[0][..6].iter().all(|c| c.is_none()));
+        assert_eq!(feb2026[0][6], Some(NaiveDate::from_ymd_opt(2026, 2, 1).expect("valid")));
+
+        let mar2026 = month_matrix(2026, 3);
+        assert_eq!(mar2026.len(), 6);
+        assert_eq!(mar2026.iter().flatten().filter(|c| c.is_some()).count(), 31);
+        assert_eq!(mar2026[5][1], Some(NaiveDate::from_ymd_opt(2026, 3, 31).expect("valid")));
+
+        let feb2027 = month_matrix(2027, 2);
+        assert_eq!(feb2027.len(), 5, "minimal 5 baris meski mulai Senin");
+        assert!(month_matrix(2026, 0).len() >= 5, "bulan diklem ke 1..12");
+    }
+
+    #[test]
+    fn shift_month_wraps_year_boundaries() {
+        assert_eq!(shift_month(2026, 12, 1), (2027, 1));
+        assert_eq!(shift_month(2026, 1, -1), (2025, 12));
+        assert_eq!(shift_month(2026, 6, 0), (2026, 6));
+        assert_eq!(shift_month(2026, 1, 25), (2028, 2));
+    }
+
+    #[test]
+    fn day_filter_and_timeline_span_clamp_to_month() {
+        let multi = item("m", ItemKind::Campaign, "Promo", "2026-12-30", "2027-01-03");
+        assert!(item_spans_day(&multi, "2026-12-30"));
+        assert!(item_spans_day(&multi, "2027-01-02"));
+        assert!(!item_spans_day(&multi, "2026-12-29"));
+        assert!(!item_spans_day(&multi, "2027-01-04"));
+        assert!(!item_spans_day(&multi, ""));
+
+        let rows = vec![
+            item("a", ItemKind::Task, "A", "2026-12-01", "2026-12-01"),
+            multi.clone(),
+            item("b", ItemKind::Task, "B", "2027-02-01", "2027-02-02"),
+            item("c", ItemKind::Task, "C", "2026-12-30", "2026-12-30"),
+        ];
+        let dec30 = items_on_day(&rows, "2026-12-30");
+        let ids: Vec<&str> = dec30.iter().map(|x| x.id.as_str()).collect();
+        assert_eq!(ids, vec!["m", "c"], "urut jenis lalu judul");
+
+        assert_eq!(timeline_span("2026-12-30", "2027-01-03", "2026-12-01", "2026-12-31"), Some((30, 2)));
+        assert_eq!(timeline_span("2026-11-25", "2026-12-02", "2026-12-01", "2026-12-31"), Some((1, 2)));
+        assert_eq!(timeline_span("2026-12-10", "2026-12-10", "2026-12-01", "2026-12-31"), Some((10, 1)));
+        assert_eq!(timeline_span("2027-01-05", "2027-01-06", "2026-12-01", "2026-12-31"), None);
+        assert_eq!(timeline_span("", "2026-12-10", "2026-12-01", "2026-12-31"), None);
+        assert_eq!(
+            timeline_span("2026-12-31", "bad-date", "2026-12-01", "2026-12-31"),
+            Some((31, 1)),
+            "tanggal akhir rusak jatuh ke tanggal mulai"
+        );
     }
 }

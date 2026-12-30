@@ -4,10 +4,10 @@ const PRINSIP: [(&str, &str, &str); 3] = [
     (
         "1. Buka via Hub",
         "Akses dari REYNAHUB, bukan buka file HTML terpisah.",
-        "Buka Beranda lalu pilih modul sesuai kebutuhan. Tampilan desktop memakai satu tema dan satu navbar.",
+        "Buka Beranda lalu pilih tool sesuai kebutuhan. Tampilan desktop memakai satu tema dan satu navbar.",
     ),
     (
-        "2. Ikuti Alur Modul",
+        "2. Ikuti Alur Tool",
         "Setiap tool punya urutan logis: input -> proses -> simpan/cetak.",
         "Baca petunjuk singkat di tiap halaman. Jangan lompat langkah saat ada validasi atau konfirmasi.",
     ),
@@ -124,14 +124,14 @@ const MASALAH: [Masalah; 8] = [
     Masalah {
         gejala: "Halaman blank / tidak muncul",
         penyebab: "Cache lama / koneksi / tampilan tertahan",
-        solusi: "1) Kembali ke Beranda lalu buka ulang modul. 2) Tutup dan buka kembali aplikasi. 3) Pastikan koneksi jaringan normal.",
+        solusi: "1) Kembali ke Beranda lalu buka ulang tool. 2) Tutup dan buka kembali aplikasi. 3) Pastikan koneksi jaringan normal.",
         tag: "Umum",
         catatan: "",
     },
     Masalah {
         gejala: "Tema tidak ikut hub",
-        penyebab: "Tema diubah manual di modul lain",
-        solusi: "Ganti tema lewat tombol tema di kanan atas atau hotkey D. Semua modul mengikuti tema aplikasi.",
+        penyebab: "Tema diubah manual di tool lain",
+        solusi: "Ganti tema lewat tombol tema di kanan atas atau hotkey D. Semua tool mengikuti tema aplikasi.",
         tag: "Umum",
         catatan: "",
     },
@@ -220,32 +220,10 @@ const CATATAN_DESAIN: [&str; 4] = [
 pub fn Panduan() -> Element {
     rsx! {
         div { class: "guide",
-            section { class: "guide-hero card",
-                span { class: "guide-eyebrow", "Panduan Operasional" }
-                h2 { class: "guide-hero-title", "Panduan Pengoperasian Webtools REYNAHUB" }
-                p { class: "guide-lead",
-                    "Panduan praktis untuk operator: cara pakai modul per kategori, alur kerja harian, penanganan masalah yang sering terjadi, lengkap dengan panduan visual dan langkah perbaikan cepat."
-                }
-                div { class: "guide-pills",
-                    div { class: "guide-pill",
-                        span { class: "guide-pill-label", "Fokus" }
-                        strong { "Step-by-step & Troubleshooting" }
-                    }
-                    div { class: "guide-pill",
-                        span { class: "guide-pill-label", "Cakupan" }
-                        strong { "Semua modul di Workspace" }
-                    }
-                    div { class: "guide-pill",
-                        span { class: "guide-pill-label", "Mode" }
-                        strong { "Siap dipakai langsung di hub" }
-                    }
-                }
-            }
-
             section { class: "guide-section",
                 h3 { class: "guide-section-title", "Prinsip Pengoperasian" }
                 p { class: "guide-lead",
-                    "Semua webtool REYNAHUB dirancang konsisten: satu tampilan, satu cara pakai. Ikuti alur ini agar minim kesalahan."
+                    "Semua tool ReynaHub dirancang konsisten: satu tampilan, satu cara pakai. Ikuti alur ini agar minim kesalahan."
                 }
                 div { class: "guide-grid-3",
                     for (title, sub, body) in PRINSIP {
@@ -260,7 +238,7 @@ pub fn Panduan() -> Element {
 
             section { class: "guide-section",
                 h3 { class: "guide-section-title", "Alur Kerja Harian Rekomendasi" }
-                p { class: "guide-lead", "Urutan aman untuk menghindari error, terutama di modul logistik." }
+                p { class: "guide-lead", "Urutan aman untuk menghindari error, terutama di tool logistik." }
                 div { class: "guide-steps",
                     for (i, (title, text)) in ALUR.iter().enumerate() {
                         article { class: "card guide-step",

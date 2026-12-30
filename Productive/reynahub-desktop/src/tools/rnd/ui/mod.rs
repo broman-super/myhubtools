@@ -284,7 +284,7 @@ pub fn Rnd() -> Element {
         div { class: "rnd-tool",
             div { class: "rnd-statusbar",
                 span { class: "m-note",
-                    "Perubahan disimpan otomatis ke bridge GAS. Guard tutup jendela bawaan standalone tidak dipakai di dalam hub; status simpan tampil di sini."
+                    "Perubahan disimpan otomatis ke bridge GAS; status simpan tampil di sini."
                 }
                 if let Some(label) = save_label {
                     span { class: "{save_class}", title: "{save_title}", "{label}" }

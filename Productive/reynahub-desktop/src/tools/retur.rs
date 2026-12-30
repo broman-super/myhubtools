@@ -982,7 +982,7 @@ pub fn Retur() -> Element {
         ReturLoad::Loading => rsx! {
             div { class: "state-panel",
                 div { class: "spinner" }
-                p { "Memuat konfigurasi ekspedisi dan riwayat retur..." }
+                p { "Memuat data retur..." }
             }
         },
         ReturLoad::Failed(message) => rsx! {
@@ -1045,7 +1045,7 @@ pub fn Retur() -> Element {
                             }
                         }
                         p { class: "m-note",
-                            "Ekspedisi terdeteksi otomatis dari regex; bila tidak cocok, cek riwayat lalu pilih manual."
+                            "Ekspedisi terdeteksi otomatis dari pola nomor resi; bila tidak cocok, pilih manual di staging."
                         }
                     }
 
@@ -1175,7 +1175,7 @@ pub fn Retur() -> Element {
                                 r#type: "button",
                                 disabled: submitting_now,
                                 onclick: move |_| prepare_submit(()),
-                                if submitting_now { "Mengirim..." } else { "Proses Ke Database" }
+                                if submitting_now { "Mengirim..." } else { "Kirim ke Database" }
                             }
                         }
                     }
@@ -1258,9 +1258,6 @@ pub fn Retur() -> Element {
 
     rsx! {
         div { class: "tool-doc tool-retur",
-            p { class: "m-sub",
-                "Terminal scanner retur: scan resi, ekspedisi terdeteksi otomatis, kirim batch ke Supabase retur_tracking, lalu verifikasi status Valid/Error di riwayat."
-            }
             if let Some((ok, text)) = notice_now {
                 div { class: if ok { "doc-notice ok" } else { "doc-notice err" }, role: if ok { "status" } else { "alert" },
                     span { "{text}" }

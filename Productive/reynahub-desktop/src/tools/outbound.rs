@@ -1539,6 +1539,7 @@ pub fn Outbound() -> Element {
                                     },
                                     LoadState::Failed(message) => rsx! {
                                         div { class: "state-panel error", role: "alert",
+                                            p { class: "state-title", "Gagal memuat detail paket" }
                                             p { "{message}" }
                                             button {
                                                 class: "btn btn-primary",
@@ -1715,16 +1716,13 @@ pub fn Outbound() -> Element {
 
     rsx! {
         div { class: "tool-doc tool-outbound",
-            p { class: "m-sub",
-                "Scanner paket keluar: scan resi, cek dobel sesi & database, simpan sesi lewat bridge GAS, dan lihat riwayat pengiriman dari Supabase."
-            }
             div { class: "toolbar",
                 div { class: "chip-row",
                     button {
                         class: if view() == OutboundView::Scanner { "chip active" } else { "chip" },
                         r#type: "button",
                         onclick: move |_| view.set(OutboundView::Scanner),
-                        "Scanner"
+                        "Scan Paket"
                     }
                     button {
                         class: if view() == OutboundView::Riwayat { "chip active" } else { "chip" },

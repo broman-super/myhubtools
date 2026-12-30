@@ -79,105 +79,105 @@ pub const TOOLS: [ToolInfo; 15] = [
         id: ToolId::Analytic,
         group: Group::Analitik,
         title: "Analytic Dashboard",
-        desc: "Dashboard analisis penjualan & biaya: grafik interaktif, target, impor Excel, laporan cetak/PDF.",
+        desc: "Rekap omzet, laba, produk, dan tren dari Supabase untuk rentang tanggal pilihan. Read-only.",
         search: "analytic dashboard sales penjualan biaya",
     },
     ToolInfo {
         id: ToolId::MetaInsight,
         group: Group::Analitik,
         title: "Meta Insight Dashboard",
-        desc: "Analisis insight konten Meta (Facebook/Instagram): unggah CSV, dapatkan KPI, grafik, dan temuan otomatis.",
+        desc: "Analisis CSV konten Facebook/Instagram: KPI, temuan, grafik, dan tabel. Data diproses lokal.",
         search: "meta insight dashboard facebook instagram csv konten analisis engagement reach views likes",
     },
     ToolInfo {
         id: ToolId::Nwb,
         group: Group::Analitik,
         title: "NWB Analytics",
-        desc: "Analisis penjualan TikTok & Shopee: alur pesanan, produk, laba & HPP, COD/retur, pengiriman, wilayah, kanal, laporan.",
+        desc: "Ringkasan pesanan, produk, HPP, dan alur pesanan TikTok & Shopee. Read-only, berpassword.",
         search: "nwb analytics analisis penjualan marketplace tiktok shopee hpp",
     },
     ToolInfo {
         id: ToolId::ResiGenerator,
         group: Group::Operasional,
         title: "Resi Generator",
-        desc: "Pembuatan resi logistik otomatis yang terintegrasi secara dinamis.",
+        desc: "Buat label resi 100 x 150 mm untuk JNE, POS, J&T, Baraka, dan Ojol, lalu cetak lewat browser.",
         search: "resi generator pembuatan resi operasional otomatis",
     },
     ToolInfo {
         id: ToolId::PendataanPaket,
         group: Group::Operasional,
         title: "Pendataan Paket",
-        desc: "Sistem logging dan scanning barcode untuk pencatatan paket masuk/keluar.",
+        desc: "Scan resi paket keluar, cek duplikat sesi dan database, simpan via GAS, lalu cetak surat jalan.",
         search: "pendataan paket sistem pencatatan masuk keluar scan",
     },
     ToolInfo {
         id: ToolId::ReturTracker,
         group: Group::Operasional,
         title: "Retur Tracker",
-        desc: "Sistem pencatatan terpusat untuk pelacakan, status, dan riwayat barang retur.",
+        desc: "Scan resi retur, deteksi ekspedisi otomatis, kirim batch ke Supabase, dan tandai status Valid/Error.",
         search: "retur tracker pencatatan data barang retur",
     },
     ToolInfo {
         id: ToolId::Sppd,
         group: Group::Dokumen,
         title: "SPPD Toolbox",
-        desc: "Kelola perjalanan dinas (SPPD): budget, transport, produk, penjualan, checklist, dan laporan.",
+        desc: "Kelola event perjalanan dinas, budget, pengeluaran, dan checklist secara lokal. Ekspor HTML.",
         search: "sppd perjalanan dinas budget transport produk laporan arsip",
     },
     ToolInfo {
         id: ToolId::Faktur,
         group: Group::Dokumen,
         title: "Faktur Penjualan",
-        desc: "Pembuatan faktur penjualan format resmi A4, siap disimpan sebagai PDF.",
+        desc: "Buat faktur A4 dengan katalog produk Supabase, hitung PPN dan ongkir, lalu cetak lewat browser.",
         search: "faktur penjualan invoice tagihan pdf harga produk",
     },
     ToolInfo {
         id: ToolId::PdfMerger,
         group: Group::Dokumen,
         title: "PDFM Merger",
-        desc: "Penyatuan berkas resi terpisah menjadi satu dokumen PDF tanpa memburamkan barcode/QR.",
+        desc: "Gabungkan beberapa file PDF lokal sesuai urutan daftar tanpa mengubah halaman.",
         search: "pdfm merger satukan semua resi pdf gabung",
     },
     ToolInfo {
         id: ToolId::Dak,
         group: Group::Dokumen,
         title: "Form Pengajuan DAK",
-        desc: "Pembuatan dokumen pengajuan sistematis untuk program Dana Amanah Karyawan.",
+        desc: "Isi formulir pengajuan DAK (Qardh atau Murabahah), hitung cicilan, lalu cetak sebagai A4.",
         search: "form pengajuan dak dana amanah karyawan pembuatan dokumen",
     },
     ToolInfo {
         id: ToolId::Latch,
         group: Group::Dokumen,
         title: "LATCH Web Link",
-        desc: "Portal pengumpul dan manajemen tautan/link berkas penting kebutuhan operasional.",
+        desc: "Kumpulan tautan operasional per kategori; tambah, edit, dan hapus lewat Mode Admin dengan PIN.",
         search: "latch web link kumpulan link penting kegiatan",
     },
     ToolInfo {
         id: ToolId::Panduan,
         group: Group::Dokumen,
         title: "Panduan Pengoperasian",
-        desc: "Panduan langkah pengoperasian webtools REYNAHUB, termasuk alur Pendataan Paket.",
+        desc: "Panduan singkat pemakaian tool ReynaHub dan alur Pendataan Paket.",
         search: "panduan pengoperasian cara pakai manual webtools pendataan paket scan",
     },
     ToolInfo {
         id: ToolId::TaskSpace,
         group: Group::Tim,
         title: "TaskSpace",
-        desc: "Manajemen perencanaan tugas tim dan sinkronisasi log harian secara real-time.",
+        desc: "Agenda tim dari Google Sheets: kalender, timeline, filter, serta tambah, ubah, dan hapus task.",
         search: "taskspace team planner manajemen tugas tim real-time",
     },
     ToolInfo {
         id: ToolId::RndRoadmap,
         group: Group::Tim,
         title: "RND Roadmap Tracker",
-        desc: "Pelacakan roadmap produk baru Divisi R&D: tahapan, checklist, dan evaluasi kelayakan.",
+        desc: "Dashboard roadmap produk baru R&D: proyek, milestone, checklist, dan timeline, tersimpan otomatis.",
         search: "rnd roadmap tracker produk baru riset pengembangan tahapan evaluasi",
     },
     ToolInfo {
         id: ToolId::ActivityTracker,
         group: Group::Tim,
         title: "Activity Tracker",
-        desc: "Pencatatan dan pemantauan performa progres kerja harian seluruh anggota tim.",
+        desc: "Catat aktivitas harian tim, lihat riwayat, lalu koreksi atau hapus entri lewat login GAS.",
         search: "activity tracker pencatatan aktivitas pekerjaan tim",
     },
 ];
@@ -285,6 +285,24 @@ mod tests {
         assert!(filter_tools("").len() == 15);
         assert!(filter_tools("tidak-ada-tool-ini").is_empty());
         assert!(filter_tools("dokumen").len() >= 6);
+    }
+
+    #[test]
+    fn tool_descriptions_are_short_and_specific() {
+        let mut descs: Vec<String> = Vec::new();
+        for tool in TOOLS.iter() {
+            assert!(!tool.desc.trim().is_empty(), "{} tanpa deskripsi", tool.title);
+            assert!(
+                tool.desc.chars().count() <= 110,
+                "{} deskripsi terlalu panjang: {}",
+                tool.title,
+                tool.desc
+            );
+            let lower = tool.desc.to_lowercase();
+            assert!(!lower.contains("real-time"), "{} masih mengklaim real-time", tool.title);
+            assert!(!descs.contains(&lower), "deskripsi ganda: {}", tool.title);
+            descs.push(lower);
+        }
     }
 
     #[test]
