@@ -4,7 +4,7 @@ Aplikasi desktop Windows untuk seluruh ReynaHub: satu hub dengan 15 tool (sideba
 kartu beranda + pencarian) yang dibangun bertahap. Web `Productive/Project_develop` tetap
 React/Vite dan tidak diubah; data/endpoint tetap sama.
 
-## Status tool (Gelombang 1a + 1b)
+## Status tool (Gelombang 1a + 1b + 2a)
 
 | Tool | Grup | Status |
 |---|---|---|
@@ -14,14 +14,14 @@ React/Vite dan tidak diubah; data/endpoint tetap sama.
 | Faktur Penjualan | Dokumen | Selesai (katalog Supabase read-only, hitung PPN/diskon/ongkir, preview & cetak HTML A4) |
 | Form Pengajuan DAK | Dokumen | Selesai (form Qardh/Murabahah, kalkulasi cicilan, preview & cetak HTML A4) |
 | Resi Generator | Operasional | Selesai (katalog produk tertanam, label 100x150mm, multi-halaman, preview & cetak HTML) |
+| Retur Tracker | Operasional | Selesai (scan + auto-deteksi ekspedisi, staging, kirim batch Supabase, riwayat + status Valid/Error) |
+| Pendataan Paket | Operasional | Selesai (scan + pengenal resi, cek dobel sesi/database, simpan via GAS, riwayat + detail + cetak HTML) |
+| RND Roadmap Tracker | Tim | Selesai (dashboard, detail milestone/checklist, timeline, CRUD proyek, auto-save GAS) |
 | Analytic Dashboard | Analitik | Belum (gelombang berikutnya) |
 | NWB Analytics | Analitik | Belum (gelombang berikutnya) |
-| Pendataan Paket | Operasional | Belum (gelombang berikutnya) |
-| Retur Tracker | Operasional | Belum (gelombang berikutnya) |
 | SPPD Toolbox | Dokumen | Belum (gelombang berikutnya) |
 | PDFM Merger | Dokumen | Belum (gelombang berikutnya) |
 | TaskSpace | Tim | Belum (gelombang berikutnya) |
-| RND Roadmap Tracker | Tim | Belum (gelombang berikutnya) |
 | Activity Tracker | Tim | Belum (gelombang berikutnya) |
 
 Tool yang belum selesai menampilkan panel "Tool ini belum diimplementasikan di gelombang ini."
@@ -157,17 +157,83 @@ tips, dan catatan desain. Tanpa backend.
 - Label HTML 100x150mm mengikuti `buildResiHTML`/`pageHtml` web: potongan halaman pertama 7 produk dan lanjutan 15 produk, header pengirim/penerima/tanggal/berat, tabel produk, catatan, footer; semua teks pengguna di-escape. Preview di panel kanan dan tombol "Preview & Cetak" mengekspor HTML ke `%APPDATA%\ReynaHub\print\Resi-<ekspedisi>-<tanggal>.html` lalu membuka browser.
 - Simplifikasi: logo gambar perusahaan/ekspedisi tidak ditanam (memakai teks "SUPERSUB" dan nama ekspedisi seperti fallback web; mode reseller memakai ikon paket SVG); persistensi draft `resiFormState`/tombol "Isi Lagi" belum ada.
 
+## Tools gelombang 2a
+
+### Retur Tracker
+- Backend sama dengan web `Productive/retur-track/retur-track.html`: REST Supabase langsung
+  (`retur_expeditions` untuk daftar ekspedisi tambahan, `retur_tracking` untuk riwayat),
+  baca dengan anon key dan tulis (POST batch / PATCH status) dengan header
+  `x-write-token` (RLS `public.has_write_key()`).
+- Daftar ekspedisi default (`EXP_DEFAULTS`) selalu menang; tabel hanya menambah ekspedisi
+  baru. Auto-deteksi memakai regex (regex invalid dilewati aman), lalu fallback exact match /
+  prefix-learning dari riwayat seperti web.
+- Scan/input resi (huruf besar, duplikat staging ditolak), pilih operator Salsa/Nesa, ubah
+  ekspedisi per baris atau ketik manual untuk UNKNOWN, filter staging, hapus baris, konfirmasi
+  kirim batch inline (tanpa `alert`/`confirm` browser).
+- Riwayat dikelompokkan per tanggal (label Indonesia) dengan filter Semua/Hari Ini/7 Hari/
+  30 Hari, pencarian resi/ekspedisi/operator, hitungan Pending, dan tombol Valid/Error
+  (klik ulang mengembalikan ke Pending; update lewat PATCH by `id`).
+- Tanggal/jam scan dan payload batch memakai zona WIB.
+- Simplifikasi: suara blip/flash baris dan toast bawaan web tidak dibawa; pemuatan riwayat
+  menampilkan state loading/error dengan tombol "Coba lagi"/"Muat ulang", bukan badge koneksi
+  terpisah; salin resi ke clipboard belum ada (teks resi tetap bisa diseleksi).
+
+### Pendataan Paket (Outbound)
+- Baca riwayat/detail dari Supabase `outbond_paket` (anon, read-only) dengan paginasi 1000
+  baris; tulis batch `simpanDataGudang` lewat bridge GAS khusus outbound (`OUTBOUND_GAS_URL`
+  di `src/config.rs`, `POST text/plain;charset=utf-8`, payload
+  `[waktu, id_penginputan, resi, kurir]`, tanpa token tambahan seperti web).
+- Scanner: input resi (huruf besar), setelan **Pengenal Resi** (kode A-Z/0-9 maks 5, posisi
+  depan/akhir, aktif/nonaktif, pratinjau) disimpan per perangkat di
+  `%APPDATA%\ReynaHub\outbound-pengenal.json`; ejaan mengikuti `terapkanPengenal_` web
+  (tidak memotong bila kode tidak cocok, hasil kosong, atau nonaktif).
+- Deteksi kurir sama dengan web (POS Indonesia, Shopee Express, JNE, ID Express, J&T,
+  SiCepat, Lainnya). Resi dobel di sesi tidak ditambahkan ke rekap, dihitung di panel
+  "Resi Double", dan dapat dihapus dari sesi/diabaikan; cek dobel database tanpa batas hari
+  dilakukan per 100 resi lewat filter PostgREST `resi=in.(...)`.
+- Rekap sesi per kurir, detail resi per kurir dengan pencarian dan hapus (konfirmasi inline),
+  simpan & reset dengan konfirmasi normal atau konfirmasi duplikat (Periksa Kembali / Hapus
+  Duplikat Sesi / Lanjut Double), serta peringatan eksplisit bila cek database gagal.
+- Cetak memakai ekspor HTML ke `%APPDATA%\ReynaHub\print\` lalu buka browser default: Surat
+  Jalan A3 (semua atau per kurir) dan Rekap Harian termal 100x150mm; semua teks pengguna
+  di-escape.
+- Riwayat grouped per `id_penginputan` (paginasi 50 sesi), pencarian global resi/ekspedisi/ID
+  sesi, detail per sesi dengan pencarian, dan tombol Muat ulang/Coba lagi.
+- Simplifikasi: bunyi dobel WebAudio dan auto-fokus paksa kolom scan tidak dibawa (fokus
+  memakai atribut autofocus); pencetakan rekap riwayat sesi lama belum ada (cetak tersedia
+  untuk sesi scanner aktif); penghapusan/reset baris database tidak didukung karena kontrak
+  backend hanya insert (tanpa policy delete client).
+
+### RND Roadmap Tracker
+- Logika dan UI dipindahkan dari crate `Productive/rnd-roadmap-desktop` ke
+  `src/tools/rnd/` (model, tree, api, state, timeline, ui) tanpa mengubah backend:
+  baca Supabase `rnd_roadmap`, tulis baris dirty lewat bridge GAS `action: "sync"` dengan
+  token tim; field asing (`evaluations`, `photoUrl`, `history`, `autoStatus`, dll.) tetap
+  dibawa lewat `extra` agar round-trip utuh.
+- Fitur: dashboard ringkasan (total/aktif/selesai/at-risk), daftar proyek + pencarian
+  nama/kode + filter status + toggle arsip, form proyek baru/edit, detail proyek, milestone
+  bertingkat (tambah/edit/hapus/sub-tahapan), checklist (tambah/edit/toggle/hapus), timeline,
+  soft-delete proyek ke sampah, status efektif + WIB.
+- Auto-save: debounce 400 ms, kirim hanya baris dirty, status `Menyimpan…` → `Tersimpan`
+  (3 detik) atau `Gagal simpan` + tombol Coba lagi; retry otomatis maksimal 3× jeda 2,5 detik.
+- Simplifikasi di dalam hub: guard tutup jendela standalone (dialog Simpan & Keluar /
+  Buang Perubahan) tidak dipasang karena jendela dimiliki shell hub; perubahan tetap
+  tersimpan otomatis selama aplikasi terbuka dan status simpan tampil di atas modul. Bila
+  aplikasi ditutup sebelum antrean selesai, perubahan yang belum terkirim tidak dipulihkan.
+  Tema gelap/terang memakai toggle shell hub, bukan hotkey `d` milik standalone.
+
 ## Catatan token & kredensial
 
 `src/config.rs` menyalin nilai publik dari `Productive/Project_develop/src/config.js` dan
 `src/supabase.js`: URL project Supabase, anon key (publik, read-only untuk tabel lain; LATCH
-memakai RLS-nya sendiri), URL GAS, dan token tulis bersama tim. Token bersama ini tertanam di
-klien web publik dan bukan rahasia keamanan; risikonya setara tool web. Jangan menambah secret
-baru atau menganggap token ini kontrol akses.
+dan Retur Tracker memakai RLS-nya sendiri), URL GAS bersama, URL bridge GAS khusus Pendataan
+Paket (`OUTBOUND_GAS_URL`), dan token tulis bersama tim. Token bersama ini tertanam di klien
+web publik dan bukan rahasia keamanan; risikonya setara tool web. Jangan menambah secret baru
+atau menganggap token ini kontrol akses.
 
 ## Non-goal gelombang ini
 
-Tool selain 6 di atas, upload foto/Storage, riwayat faktur cloud, upload logo/lampiran,
+Tool selain 9 di atas, upload foto/Storage, riwayat faktur cloud, upload logo/lampiran,
 template, share link publik, notifikasi OS, multi-window, auto-update, konversi Office, dan
 cetak PDF native (tool yang butuh cetak memakai `core::print::print_html` untuk ekspor HTML
 lalu buka di browser default).

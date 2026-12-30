@@ -2509,3 +2509,214 @@ textarea:focus-visible,
   padding: 0 8px;
   font-size: 12px;
 }
+
+/* ---------- Retur Tracker & Pendataan Paket ---------- */
+.tool-retur,
+.tool-outbound {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.history-group {
+  padding: 0;
+  overflow: hidden;
+}
+
+.history-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.history-date {
+  font-weight: 650;
+  font-size: 13px;
+}
+
+.history-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.history-arrow {
+  margin-left: auto;
+  color: var(--muted-foreground);
+}
+
+.history-detail {
+  border-top: 1px solid var(--border);
+  padding: 8px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.history-op-header {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-foreground);
+  margin-top: 4px;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--muted);
+  font-size: 12px;
+}
+
+.history-item.status-valid {
+  border-left: 3px solid var(--success);
+}
+
+.history-item.status-error {
+  border-left: 3px solid var(--destructive);
+}
+
+.item-no {
+  color: var(--muted-foreground);
+  min-width: 18px;
+}
+
+.item-tanggal,
+.item-operator {
+  color: var(--muted-foreground);
+}
+
+.item-resi {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.item-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 4px;
+}
+
+.btn-status.active {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+.btn-status.active.err {
+  border-color: var(--destructive);
+  color: var(--destructive);
+}
+
+.staging-unknown {
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
+}
+
+.resi-cell {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.clickable-row {
+  cursor: pointer;
+}
+
+.clickable-row:hover,
+.active-row {
+  background: var(--muted);
+}
+
+.dup-panel {
+  border-color: color-mix(in srgb, var(--warning) 45%, var(--border));
+}
+
+.dup-panel ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-size: 12px;
+}
+
+.pengenal-box {
+  background: var(--muted);
+  border: 1px solid var(--border);
+}
+
+.resi-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.resi-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.resi-card.dobel {
+  border-color: color-mix(in srgb, var(--warning) 55%, var(--border));
+}
+
+.resi-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.resi-text {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.dup-badge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--warning);
+}
+
+/* ---------- RND Roadmap di hub ---------- */
+.rnd-tool {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rnd-statusbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.rnd-body {
+  min-width: 0;
+}

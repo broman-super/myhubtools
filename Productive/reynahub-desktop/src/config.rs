@@ -5,3 +5,5 @@ pub const SUPABASE_ANON_KEY: &str = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3
 pub const GAS_URL: &str = "https://script.google.com/macros/s/AKfycbwIz-CDpL3Fnti3bmBisTVTNYoSbQxwXGH1ijZqxX8PunRUaCkNJU7JMRPv-6W9I9bkVQ/exec";
 // Token bersama tim (tertanam di klien web publik); bukan rahasia.
 pub const WRITE_TOKEN: &str = "f71777528484496aa4dc15b12fdfca88";
+// Bridge GAS khusus Pendataan Paket (outbound-track.html SCRIPT_URL); payung tulis service_role.
+pub const OUTBOUND_GAS_URL: &str = "https://script.google.com/macros/s/AKfycbwlD6rjMl_oONgJyo4hSPZgvKuJeEU8WtTM_p4AEn1aWtKy101S2_OH7oM8FzMD_8qy/exec";
