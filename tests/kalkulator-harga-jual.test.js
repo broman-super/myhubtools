@@ -18,7 +18,7 @@ function el(id) {
   };
 }
 const els = {};
-['bTp', 'bSp', 'mSrp', 'mMar', 'hpp', 'sell', 'tType', 'target', 'opPct', 'opRp', 'fees', 'label', 'price', 'summary', 'detail', 'rowPrice', 'rowTarget']
+['bTp', 'bSp', 'mSrp', 'mMar', 'hpp', 'sell', 'tType', 'target', 'opPct', 'opRp', 'fees', 'label', 'price', 'summary', 'detail', 'costCard', 'rowPrice', 'rowTarget']
   .forEach(id => { els[id] = el(id); });
 const documentStub = {
   getElementById(id) { return els[id] || (els[id] = el(id)); },
@@ -27,7 +27,7 @@ const documentStub = {
   body: { className: '' }
 };
 const windowStub = { self: 1, top: 1 };
-const api = new Function('document', 'window', src + '\nreturn { F, V, num, costs, profit, solve, draw, setP(x) { p = x; } };')(documentStub, windowStub);
+const api = new Function('document', 'window', src + '\nreturn { F, V, num, costs, profit, solve, draw, calc, setP(x) { p = x; } };')(documentStub, windowStub);
 
 let pass = 0, fail = 0;
 function eq(actual, expected, label) {
@@ -73,6 +73,9 @@ eq(api.F.tp.length, 6, 'Tokopedia punya 6 baris biaya');
 // 2. Shopee (laba tanpa biaya bersyarat vs dengan biaya bersyarat).
 api.setP('sp');
 Object.assign(api.V.sp, { hpp: '350000', sell: '650000', opPct: '0', opRp: '0', proc: '1250', roi: '0' });
+els.mMar.onclick();
+eq(els.costCard.hidden, false, 'kartu Total biaya tampil saat hasil terisi');
+eq(els.detail.innerHTML.includes('Total biaya'), true, 'rincian biaya dirender terpisah dari kartu hasil');
 near(api.profit(650000, true), 61690, 1, 'Shopee laba bersih dengan biaya bersyarat');
 near(api.profit(650000, false), 155875, 1, 'Shopee laba tanpa biaya bersyarat');
 const costSp = Object.fromEntries(api.costs(650000, true));

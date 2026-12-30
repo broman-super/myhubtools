@@ -143,6 +143,14 @@
       align-items: start;
       margin-top: var(--space-4);
     }
+    .result-col {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+      position: sticky;
+      top: var(--space-4);
+      min-width: 0;
+    }
     section, aside {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -151,11 +159,14 @@
       box-shadow: var(--shadow-sm);
       min-width: 0;
     }
-    aside {
-      position: sticky;
-      top: var(--space-4);
+    .result-card {
+      background: color-mix(in srgb, var(--primary) 5%, var(--surface));
+      border-color: color-mix(in srgb, var(--primary) 24%, var(--border));
       box-shadow: var(--shadow-md);
     }
+    .cost-card { box-shadow: var(--shadow-sm); }
+    .cost-card[hidden] { display: none; }
+    .result-card #summary { border-top: 1px solid var(--border); margin-top: var(--space-2); padding-top: var(--space-2); }
     h2 { font-size: 14px; margin: 18px 0 8px; letter-spacing: -.01em; }
     h2:first-child { margin-top: 0; }
     .row {
@@ -211,6 +222,7 @@
     .out { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 13px; }
     .out span:last-child { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
     .total { border-top: 1px solid var(--border); font-weight: 800; font-size: 15px; margin-top: 10px; padding-top: 10px; }
+    .cost-card #detail > .total:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
     .grp { font-weight: 700; margin-top: 12px; color: var(--text); }
     .sub { border-left: 2px solid var(--border); padding-left: 10px; color: var(--muted); margin-bottom: 4px; }
     .note {
@@ -227,7 +239,7 @@
 
     @media (max-width: 860px) {
       .calc-grid { grid-template-columns: 1fr; }
-      aside { position: static; }
+      .result-col { position: static; }
     }
     @media (max-width: 540px) {
       .tool-main { padding: 14px 12px 30px; }
@@ -248,7 +260,8 @@
       .topbar, .seg, .no-print { display: none !important; }
       .tool-main { overflow: visible; padding: 0; }
       .calc-grid { display: block; }
-      aside { position: static; box-shadow: none; margin-top: 12px; }
+      .result-col { position: static; box-shadow: none; margin-top: 12px; }
+      .result-card, .cost-card { box-shadow: none; }
       section, aside { border-color: #000; break-inside: avoid; }
     }
   </style>
@@ -301,13 +314,17 @@
           <div id="fees"></div>
         </section>
 
-        <aside aria-live="polite">
-          <div id="label"></div>
-          <p id="price"></p>
-          <div id="summary"></div>
-          <div id="detail"></div>
-          <small class="result-note">Hasil berupa estimasi. Cocokkan tarif dengan Seller Center, karena tarif berbeda per kategori dan bisa berubah.</small>
-        </aside>
+        <div class="result-col">
+          <aside class="result-card" aria-live="polite">
+            <div id="label"></div>
+            <p id="price"></p>
+            <div id="summary"></div>
+          </aside>
+          <aside class="cost-card" id="costCard" hidden>
+            <div id="detail"></div>
+            <small class="result-note">Hasil berupa estimasi. Cocokkan tarif dengan Seller Center, karena tarif berbeda per kategori dan bisa berubah.</small>
+          </aside>
+        </div>
       </div>
     </div>
   </main>
@@ -397,6 +414,7 @@
           ? 'Isi HPP dan target keuntungan untuk melihat rekomendasi harga jual.'
           : 'Isi HPP dan harga jual untuk melihat keuntungan bersih.') + '</div>';
         $('detail').innerHTML = '';
+        $('costCard').hidden = true;
         return;
       }
       const price = mode === 'srp' ? solve() : num(v.sell);
@@ -404,7 +422,9 @@
         $('price').textContent = 'Tidak tercapai';
         $('price').className = 'bad';
         $('summary').innerHTML = '<div class="bad">Total persentase biaya dan target sudah 100% atau lebih. Turunkan target atau biaya.</div>';
-        $('detail').innerHTML = ''; return;
+        $('detail').innerHTML = '';
+        $('costCard').hidden = true;
+        return;
       }
       const list = costs(price, true), total = sum(list), laba = price - total;
       const pct = x => price ? (x / price * 100).toFixed(2).replace('.', ',') + '%' : '0%';
@@ -418,6 +438,7 @@
       }
       $('summary').innerHTML = s;
       const val = Object.fromEntries(list);
+      $('costCard').hidden = false;
       $('detail').innerHTML = line('Total biaya', rp(total), 'total') + G[p].map(([title, names]) => {
         const t = names.reduce((a, n) => a + (val[n] || 0), 0);
         return line(`${title} (${total ? (t / total * 100).toFixed(2).replace('.', ',') : '0,00'}%)`, rp(t), 'grp') + '<div class="sub">' + names.map(n => line(n, rp(val[n] || 0))).join('') + '</div>';

@@ -24,6 +24,7 @@ Kalkulator harga jual marketplace untuk **Tokopedia / TikTok Shop** dan **Shopee
 - Format input uang memakai pemisah ribuan titik (`fmt`), parser `num` menerima koma desimal. **Simpan `val` mentah (digit) ke state, jangan `t.value` yang sudah diformat** — `parseFloat("60.000")` = 60.
 - Default input produk/operasional kosong dengan placeholder contoh; selama field wajib kosong panel hasil menampilkan petunjuk.
 - Baris biaya non-aktif hanya menampilkan placeholder abu-abu `Rp ,-` (input persen/maks disembunyikan); checkbox memanggil `draw()` untuk menampilkan/menyembunyikan input tanpa menghapus nilai yang sudah diisi.
+- Kolom kanan terdiri dari dua kartu terpisah: `.result-card` (rekomendasi/laba + ringkasan) dan `#costCard` (Total biaya + rincian); kartu biaya disembunyikan (`hidden`) saat input wajib belum lengkap.
 - Jangan hapus `.is-embedded .topbar` atau bridge tema; topbar hanya tampil saat standalone dan ikut tema hub via `request-theme`/`SET_THEME`/`THEME_CHANGED`.
 
 ## Keterkaitan
