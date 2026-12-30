@@ -5,6 +5,8 @@ pub mod latch;
 pub mod meta_insight;
 pub mod outbound;
 pub mod panduan;
+pub mod pdf_merger;
+pub mod planner;
 pub mod resi;
 pub mod retur;
 pub mod rnd;
@@ -208,6 +210,8 @@ impl ToolId {
                 | ToolId::RndRoadmap
                 | ToolId::Sppd
                 | ToolId::ActivityTracker
+                | ToolId::TaskSpace
+                | ToolId::PdfMerger
         )
     }
 }
@@ -246,6 +250,8 @@ pub fn render(tool: ToolId) -> Element {
         ToolId::RndRoadmap => rsx! { rnd::Rnd {} },
         ToolId::Sppd => rsx! { sppd::SppdToolbox {} },
         ToolId::ActivityTracker => rsx! { activity::Activity {} },
+        ToolId::TaskSpace => rsx! { planner::TaskSpace {} },
+        ToolId::PdfMerger => rsx! { pdf_merger::PdfMerger {} },
         other => rsx! { Placeholder { tool: other } },
     }
 }
@@ -289,13 +295,13 @@ mod tests {
     }
 
     #[test]
-    fn implemented_tools_include_waves_one_to_two_b() {
+    fn implemented_tools_include_waves_one_to_three_a() {
         let done: Vec<ToolId> = TOOLS
             .iter()
             .filter(|t| t.id.is_implemented())
             .map(|t| t.id)
             .collect();
-        assert_eq!(done.len(), 11);
+        assert_eq!(done.len(), 13);
         assert!(done.contains(&ToolId::Panduan));
         assert!(done.contains(&ToolId::MetaInsight));
         assert!(done.contains(&ToolId::Latch));
@@ -307,5 +313,7 @@ mod tests {
         assert!(done.contains(&ToolId::RndRoadmap));
         assert!(done.contains(&ToolId::Sppd));
         assert!(done.contains(&ToolId::ActivityTracker));
+        assert!(done.contains(&ToolId::TaskSpace));
+        assert!(done.contains(&ToolId::PdfMerger));
     }
 }

@@ -4,7 +4,7 @@ Aplikasi desktop Windows untuk seluruh ReynaHub: satu hub dengan 15 tool (sideba
 kartu beranda + pencarian) yang dibangun bertahap. Web `Productive/Project_develop` tetap
 React/Vite dan tidak diubah; data/endpoint tetap sama.
 
-## Status tool (Gelombang 1a + 1b + 2a + 2b)
+## Status tool (Gelombang 1a + 1b + 2a + 2b + 3a)
 
 | Tool | Grup | Status |
 |---|---|---|
@@ -20,8 +20,8 @@ React/Vite dan tidak diubah; data/endpoint tetap sama.
 | Analytic Dashboard | Analitik | Belum (gelombang berikutnya) |
 | NWB Analytics | Analitik | Belum (gelombang berikutnya) |
 | SPPD Toolbox | Dokumen | Selesai (lokal `sppd.json`: event, SPPD, budget, pengeluaran, transport read-only, checklist, ekspor ringkasan HTML; tanpa sinkron cloud) |
-| PDFM Merger | Dokumen | Belum (gelombang berikutnya) |
-| TaskSpace | Tim | Belum (gelombang berikutnya) |
+| PDFM Merger | Dokumen | Selesai (gabung PDF lokal via `lopdf`: pilih file, urutkan, simpan; tanpa split/stamp/crop/N-up/annotate/compress/Office/parser label) |
+| TaskSpace | Tim | Selesai (baca kalender GAS, agenda task/campaign/event/reminder, filter/cari/rentang tanggal, CRUD task; event/reminder baca + hapus; tanpa bulan/timeline/share/cetak/undo/repeat) |
 | Activity Tracker | Tim | Selesai (login GAS, input aktivitas, riwayat + koreksi/hapus, ringkasan; tanpa AI Auditor/Gemini) |
 
 Tool yang belum selesai menampilkan panel "Tool ini belum diimplementasikan di gelombang ini."
@@ -291,19 +291,64 @@ tips, dan catatan desain. Tanpa backend.
   resmi "Pengajuan Biaya Perjalanan Dinas", tanpa unggah bukti foto/Drive, dan tanpa rekap
   global lintas event selain ringkasan per event.
 
+## Tools gelombang 3a
+
+### TaskSpace (Planner)
+- Backend GAS sama dengan web `Productive/planner/taskschedule.html` (`PLANNER_GAS_URL` di
+  `src/config.rs`, berbeda dari `GAS_URL` bersama); baca utama `POST text/plain` JSON
+  `{action:"getCalendarData"}` (tanpa token, seperti web) dengan fallback `GET ?action=getTasks`
+  bila gagal. Tulis memakai `POST text/plain` `{action, data, token: WRITE_TOKEN}` (`saveTask`,
+  `deleteTask`, `deleteCalendarItem`), sama dengan `KEY_WRITE_VALUE` web.
+- Normalisasi baris sheet mengikuti web: judul dari `title`/`nama`, tanggal dari
+  `date`/`mulai`/`tanggal`, akhir dari `enddate`/`endDate`/`selesai`, deskripsi dari
+  `deskripsi`/`description`, warna dari `color`/`warna` (alias `var(--platform-*)`), dan
+  deteksi campaign (`type`/`tipe`/`tag` channel/prefix `IG |`, `WA |`, dst.). Tanggal ISO
+  dikonversi ke `YYYY-MM-DD` WIB. Event/campaign/reminder yang tanggal akhirnya lewat
+  otomatis dianggap Selesai saat dimuat (tidak menulis balik ke sheet), sama seperti web.
+- UI: ringkasan jumlah Task/Campaign/Event/Reminder/Tertunda/Selesai/Terlambat, daftar agenda
+  gabungan terurut tanggal dengan badge tipe/prioritas/status/tag, pencarian (judul, deskripsi,
+  tag), filter tipe, filter status (Semua/Tertunda/Selesai), filter rentang tanggal
+  Dari/Sampai, muat ulang, state memuat/gagal + Coba lagi.
+- CRUD task: tambah task (judul, tanggal mulai, tanggal berakhir, prioritas, tag, deskripsi,
+  selesai), ubah task/campaign, tandai selesai/buka kembali (optimistis dengan rollback bila
+  gagal), hapus task/campaign/event/reminder dengan konfirmasi di dalam aplikasi. Payload
+  `saveTask` mengirim pasangan field Inggris & Indonesia seperti web (`title`/`nama`,
+  `date`/`mulai`, `enddate`/`selesai`, `description`/`deskripsi`, `color`/`warna`,
+  `type`/`tipe`) dan mempertahankan `subtasks`/`urutan` yang ada.
+- Simplifikasi jujur: **tanpa** tampilan kalender bulanan/mingguan/timeline, share link,
+  cetak, undo, aksi massal, tunda overdue/hari libur, ulangi, subtask editor, atau rangkaian
+  campaign otomatis; **tidak ada tambah/ubah Event atau Reminder** (hanya baca + hapus);
+  komentar/prioritas/warna tidak bisa diubah untuk Event/Reminder. Cache offline localStorage
+  web tidak dibawa. Bila `getCalendarData` gagal dan fallback `getTasks` berhasil, event dan
+  reminder tidak ikut termuat (hanya task) sampai koneksi pulih.
+
+### PDFM Merger
+- Penggabungan PDF lokal murni Rust dengan crate `lopdf` (`src/tools/pdf_merger.rs`):
+  pilih beberapa file lewat dialog native (`rfd`) atau ketik path, daftar urut dengan
+  Naik/Turun/Hapus/Kosongkan, validasi tiap file saat ditambahkan (PDF rusak, kosong,
+  terenkripsi, atau tanpa halaman ditolak dengan pesan Indonesia), lalu "Gabung & Simpan PDF"
+  memilih lokasi lewat dialog Simpan dan menulis hasil via `std::fs::write`.
+- Halaman disalin berurutan apa adanya (konten, resource, MediaBox/CropBox/Rotate
+  diwariskan ke halaman bila perlu), metadata Info dokumen pertama dipertahankan dengan
+  `Producer` diperbarui. Hasil menampilkan jumlah halaman, ukuran file, dan path simpan.
+- Non-goal: tanpa split, stamp, crop, N-up, anotasi, kompresi, parser label/resi, deteksi
+  duplikat, merge per kurir, ekspor CSV, dan tanpa konversi Office ↔ PDF (LibreOffice WASM);
+  hanya penggabungan inti.
+
 ## Catatan token & kredensial
 
 `src/config.rs` menyalin nilai publik dari `Productive/Project_develop/src/config.js` dan
 `src/supabase.js`: URL project Supabase, anon key (publik, read-only untuk tabel lain; LATCH
 dan Retur Tracker memakai RLS-nya sendiri), URL GAS bersama, URL bridge GAS khusus Pendataan
 Paket (`OUTBOUND_GAS_URL`), URL Web App GAS Activity Tracker (`ACTIVITY_GAS_URL`, dari
-`assets/config.js` Activity Tracker), dan token tulis bersama tim. Token bersama ini tertanam di klien
+`assets/config.js` Activity Tracker), URL Web App GAS TaskSpace/Planner
+(`PLANNER_GAS_URL`, dari `taskschedule.html`), dan token tulis bersama tim. Token bersama ini tertanam di klien
 web publik dan bukan rahasia keamanan; risikonya setara tool web. Jangan menambah secret baru
 atau menganggap token ini kontrol akses.
 
 ## Non-goal gelombang ini
 
-Tool selain 11 di atas, sinkron cloud SPPD Toolbox, AI Auditor Activity Tracker, upload foto/Storage, riwayat faktur cloud, upload logo/lampiran,
-template, share link publik, notifikasi OS, multi-window, auto-update, konversi Office, dan
+Tool selain 13 di atas, sinkron cloud SPPD Toolbox, AI Auditor Activity Tracker, upload foto/Storage, riwayat faktur cloud, upload logo/lampiran,
+template, share link publik, notifikasi OS, multi-window, auto-update, konversi Office, fitur PDF lanjutan (split/stamp/crop/N-up/annotate/compress/parser label), kalender/timeline/share/cetak/undo/repeat TaskSpace, dan
 cetak PDF native (tool yang butuh cetak memakai `core::print::print_html` untuk ekspor HTML
 lalu buka di browser default).

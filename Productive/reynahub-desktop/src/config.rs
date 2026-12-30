@@ -9,3 +9,5 @@ pub const WRITE_TOKEN: &str = "f71777528484496aa4dc15b12fdfca88";
 pub const OUTBOUND_GAS_URL: &str = "https://script.google.com/macros/s/AKfycbwlD6rjMl_oONgJyo4hSPZgvKuJeEU8WtTM_p4AEn1aWtKy101S2_OH7oM8FzMD_8qy/exec";
 // Web App GAS Activity Tracker, disalin dari Productive/activity-tracker/assets/config.js.
 pub const ACTIVITY_GAS_URL: &str = "https://script.google.com/macros/s/AKfycbwNPC8SwiV_K1kAca9R5CCfTeQr8RlMNQn6elLoRQfC11xIkYHiPE_BaUtFYSO5VzIVvQ/exec";
+// Web App GAS TaskSpace/Planner, disalin dari Productive/planner/taskschedule.html (GAS_URL).
+pub const PLANNER_GAS_URL: &str = "https://script.google.com/macros/s/AKfycbzpX8xu2sZ1gB0DnYQzDWGSns_psClx5GYKgyBul_dvQI2_uhQs61R6-Q8pBb-8o0u6/exec";
