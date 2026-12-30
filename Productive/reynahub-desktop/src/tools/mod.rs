@@ -1,8 +1,10 @@
 pub mod activity;
+pub mod analytic;
 pub mod dak;
 pub mod faktur;
 pub mod latch;
 pub mod meta_insight;
+pub mod nwb;
 pub mod outbound;
 pub mod panduan;
 pub mod pdf_merger;
@@ -212,6 +214,8 @@ impl ToolId {
                 | ToolId::ActivityTracker
                 | ToolId::TaskSpace
                 | ToolId::PdfMerger
+                | ToolId::Analytic
+                | ToolId::Nwb
         )
     }
 }
@@ -252,19 +256,8 @@ pub fn render(tool: ToolId) -> Element {
         ToolId::ActivityTracker => rsx! { activity::Activity {} },
         ToolId::TaskSpace => rsx! { planner::TaskSpace {} },
         ToolId::PdfMerger => rsx! { pdf_merger::PdfMerger {} },
-        other => rsx! { Placeholder { tool: other } },
-    }
-}
-
-#[component]
-fn Placeholder(tool: ToolId) -> Element {
-    rsx! {
-        div { class: "state-panel placeholder-panel",
-            div { class: "placeholder-mark", "..." }
-            h2 { class: "state-title", "{tool.title()}" }
-            p { "Tool ini belum diimplementasikan di gelombang ini." }
-            p { class: "placeholder-desc", "{tool.desc()}" }
-        }
+        ToolId::Analytic => rsx! { analytic::Analytic {} },
+        ToolId::Nwb => rsx! { nwb::Nwb {} },
     }
 }
 
@@ -295,13 +288,13 @@ mod tests {
     }
 
     #[test]
-    fn implemented_tools_include_waves_one_to_three_a() {
+    fn all_fifteen_tools_are_implemented() {
         let done: Vec<ToolId> = TOOLS
             .iter()
             .filter(|t| t.id.is_implemented())
             .map(|t| t.id)
             .collect();
-        assert_eq!(done.len(), 13);
+        assert_eq!(done.len(), 15);
         assert!(done.contains(&ToolId::Panduan));
         assert!(done.contains(&ToolId::MetaInsight));
         assert!(done.contains(&ToolId::Latch));
@@ -315,5 +308,7 @@ mod tests {
         assert!(done.contains(&ToolId::ActivityTracker));
         assert!(done.contains(&ToolId::TaskSpace));
         assert!(done.contains(&ToolId::PdfMerger));
+        assert!(done.contains(&ToolId::Analytic));
+        assert!(done.contains(&ToolId::Nwb));
     }
 }

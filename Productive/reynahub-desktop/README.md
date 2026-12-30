@@ -4,7 +4,7 @@ Aplikasi desktop Windows untuk seluruh ReynaHub: satu hub dengan 15 tool (sideba
 kartu beranda + pencarian) yang dibangun bertahap. Web `Productive/Project_develop` tetap
 React/Vite dan tidak diubah; data/endpoint tetap sama.
 
-## Status tool (Gelombang 1a + 1b + 2a + 2b + 3a)
+## Status tool (Gelombang 1a + 1b + 2a + 2b + 3a + 3b — 15/15 selesai)
 
 | Tool | Grup | Status |
 |---|---|---|
@@ -17,14 +17,14 @@ React/Vite dan tidak diubah; data/endpoint tetap sama.
 | Retur Tracker | Operasional | Selesai (scan + auto-deteksi ekspedisi, staging, kirim batch Supabase, riwayat + status Valid/Error) |
 | Pendataan Paket | Operasional | Selesai (scan + pengenal resi, cek dobel sesi/database, simpan via GAS, riwayat + detail + cetak HTML) |
 | RND Roadmap Tracker | Tim | Selesai (dashboard, detail milestone/checklist, timeline, CRUD proyek, auto-save GAS) |
-| Analytic Dashboard | Analitik | Belum (gelombang berikutnya) |
-| NWB Analytics | Analitik | Belum (gelombang berikutnya) |
+| Analytic Dashboard | Analitik | Selesai (RPC `rekap_dashboard` read-only: rentang tanggal + pembanding, KPI, produk, kategori, tren; tanpa impor/AI/ekspor/cetak) |
+| NWB Analytics | Analitik | Selesai (gerbang password + GET Edge Function `nwb-api`, ringkasan KPI/alur/produk/marketplace read-only; tanpa impor/ubah HPP/simpan cloud) |
 | SPPD Toolbox | Dokumen | Selesai (lokal `sppd.json`: event, SPPD, budget, pengeluaran, transport read-only, checklist, ekspor ringkasan HTML; tanpa sinkron cloud) |
 | PDFM Merger | Dokumen | Selesai (gabung PDF lokal via `lopdf`: pilih file, urutkan, simpan; tanpa split/stamp/crop/N-up/annotate/compress/Office/parser label) |
 | TaskSpace | Tim | Selesai (baca kalender GAS, agenda task/campaign/event/reminder, filter/cari/rentang tanggal, CRUD task; event/reminder baca + hapus; tanpa bulan/timeline/share/cetak/undo/repeat) |
 | Activity Tracker | Tim | Selesai (login GAS, input aktivitas, riwayat + koreksi/hapus, ringkasan; tanpa AI Auditor/Gemini) |
 
-Tool yang belum selesai menampilkan panel "Tool ini belum diimplementasikan di gelombang ini."
+Semua 15 tool sudah diimplementasikan; tidak ada placeholder tersisa.
 
 ## Prasyarat
 
@@ -335,6 +335,60 @@ tips, dan catatan desain. Tanpa backend.
   duplikat, merge per kurir, ekspor CSV, dan tanpa konversi Office ↔ PDF (LibreOffice WASM);
   hanya penggabungan inti.
 
+## Tools gelombang 3b
+
+### Analytic Dashboard
+- Backend sama dengan web `Productive/analytic/Analytic.html`: project Supabase Analytic
+  terpisah (`ANALYTIC_SUPABASE_URL` / `ANALYTIC_SUPABASE_ANON_KEY` di `src/config.rs`, anon
+  read-only) dan RPC `POST /rest/v1/rpc/rekap_dashboard` dengan header `apikey` +
+  `Authorization: Bearer` + `Content-Type: application/json`. Payload persis web:
+  `p_start`, `p_end`, `p_start_lalu`, `p_end_lalu`, `p_kat_filter`, `p_pel_filter`.
+- Filter: tanggal mulai/akhir (default bulan berjalan penuh WIB, validasi `YYYY-MM-DD` dan
+  mulai ≤ akhir), mode pembanding Rolling N hari / Bulan sebelumnya (clamp akhir bulan, mis.
+  31 Mar → 28/29 Feb; rolling N hari tepat sebelum rentang), serta filter kategori teks
+  (kosong = `ALL`, di-uppercase seperti data backend). Tombol "Tampilkan Rekap" dan "Bulan
+  Berjalan"; state memuat/gagal + "Coba lagi".
+- Tampilan dari respons RPC dinormalisasi (`{...}`, `[ {...} ]`, atau
+  `[ {"rekap_dashboard": {...}} ]`) lalu dipetakan seperti `terapkanRekapSupabase`: KPI
+  omzet bersih/kotor, transaksi, laba bersih + margin, retur + loss rate, HPP/gross profit,
+  biaya operasional + rasio, target + pencapaian, beserta pembanding periode lalu dan
+  delta; peringatan HPP kosong (`sales > 0`, `qty > 0`, `cogs = 0`); tabel Top Produk
+  (qty, omzet, retur qty/nilai, laba kotor); bar Omzet per Kategori + pembanding bila ada;
+  tabel Tren Penjualan (maks 31 titik terakhir); bar hari terkuat (`rekapHari`) dan Top
+  Kontributor; info order terakhir, omzet baru/lama.
+- Non-goal jujur: **read-only tanpa impor Excel, edit tabel biaya/HPP, upload data,
+  AI/Gemini, ekspor Excel/CSV, cetak/PDF, target edit, chart interaktif penuh/DataTables,
+  modal detail pelanggan/basket/RFM, atau cache offline localStorage**. Data selalu diambil
+  langsung dari RPC saat rentang diterapkan.
+
+### NWB Analytics
+- Gerbang password: pengguna memasukkan password akses workspace. Password hanya dikirim
+  lewat HTTPS pada header `x-nwb-password` ke Edge Function `nwb-api`
+  (`NWB_FUNCTION_URL` + `/nwb-api`, plus `apikey` dan `Authorization: Bearer
+  NWB_PUBLISHABLE_KEY` dari `cloud-config.js` web); password tidak ditulis ke disk/log,
+  dikosongkan dari form setelah permintaan, dan tidak disimpan lintas sesi. Password
+  salah (HTTP 401/403) menampilkan pesan jelas; error jaringan/HTTP/JSON ditampilkan dengan
+  tombol coba lagi lewat form; tombol "Kunci / Keluar" mengosongkan workspace dan kembali
+  ke gerbang.
+- Parsing & validasi respons mengikuti `cloud.js` web (`ok !== false`, workspace V2:
+  `version === 2`, `orders` array valid dengan `key`/`id`/`created.day`/`items`/`amount`
+  finite, key unik, `config.hpp` & `config.mapping` ada) dengan pesan
+  "Isi ruang kerja tidak sesuai format V2". Metadata: `updated_at`, `bytes`, `origin`,
+  jumlah riwayat impor & diagnostik, jumlah pesanan, rentang tanggal order.
+- Ringkasan read-only diport dari mesin `engine.js` V2: metrik pesanan unik, aktif,
+  selesai, batal, dibayar, retur aktif, pembayaran semua status/tidak batal/net,
+  pengembalian dana (aktif vs batal), unit bersih, pendapatan penjual (harga awal − diskon
+  penjual − voucher − refund, min 0), HPP (fixed atau riwayat tanggal efektif), biaya
+  layanan per platform, kemasan & biaya lain, perkiraan laba + kelengkapan HPP; funnel
+  pesanan (batal awal/pengiriman, retur, pending, berhasil); ringkasan produk per SKU
+  dengan mapping SKU mana pun (`mapping`), qty/retur/pendapatan/cakupan HPP/laba; bar
+  marketplace dan tabel status pesanan.
+- Non-goal jujur: **tanpa impor XLSX/CSV, ganti/gabung data, edit HPP/pengaturan/SKU
+  mapping, simpan cloud (PUT), cadangan/restore JSON, ekspor XLSX/CSV, pencarian/filter
+  tanggal/SKU/metode pembayaran lanjutan, 14 halaman penuh web (pelanggan, pengiriman,
+  wilayah, kanal, laporan cetak), chart SVG interaktif, atau cache IndexedDB/localStorage
+  password**. Desktop hanya menampilkan ringkasan core dari snapshot workspace terakhir.
+
 ## Catatan token & kredensial
 
 `src/config.rs` menyalin nilai publik dari `Productive/Project_develop/src/config.js` dan
@@ -342,13 +396,14 @@ tips, dan catatan desain. Tanpa backend.
 dan Retur Tracker memakai RLS-nya sendiri), URL GAS bersama, URL bridge GAS khusus Pendataan
 Paket (`OUTBOUND_GAS_URL`), URL Web App GAS Activity Tracker (`ACTIVITY_GAS_URL`, dari
 `assets/config.js` Activity Tracker), URL Web App GAS TaskSpace/Planner
-(`PLANNER_GAS_URL`, dari `taskschedule.html`), dan token tulis bersama tim. Token bersama ini tertanam di klien
+(`PLANNER_GAS_URL`, dari `taskschedule.html`), project Supabase Analytic terpisah
+(`ANALYTIC_SUPABASE_URL` + `ANALYTIC_SUPABASE_ANON_KEY` dari `Analytic.html`), Edge Function
+NWB Analytics (`NWB_FUNCTION_URL` + `NWB_PUBLISHABLE_KEY` publishable dari
+`nwb-analytics/js/cloud-config.js`; data tetap dilindungi password akses), dan token tulis
+bersama tim. Token bersama ini tertanam di klien
 web publik dan bukan rahasia keamanan; risikonya setara tool web. Jangan menambah secret baru
 atau menganggap token ini kontrol akses.
 
 ## Non-goal gelombang ini
 
-Tool selain 13 di atas, sinkron cloud SPPD Toolbox, AI Auditor Activity Tracker, upload foto/Storage, riwayat faktur cloud, upload logo/lampiran,
-template, share link publik, notifikasi OS, multi-window, auto-update, konversi Office, fitur PDF lanjutan (split/stamp/crop/N-up/annotate/compress/parser label), kalender/timeline/share/cetak/undo/repeat TaskSpace, dan
-cetak PDF native (tool yang butuh cetak memakai `core::print::print_html` untuk ekspor HTML
-lalu buka di browser default).
+Semua 15 tool sudah tersedia dalam cakupan Core. Di luar cakupan: impor/ekspor/ubah data di Analytic & NWB (keduanya read-only), sinkron cloud SPPD Toolbox, AI Auditor Activity Tracker, upload foto/Storage, riwayat faktur cloud, upload logo/lampiran, template, share link publik, notifikasi OS, multi-window, auto-update, konversi Office, fitur PDF lanjutan (split/stamp/crop/N-up/annotate/compress/parser label), kalender/timeline/share/cetak/undo/repeat TaskSpace, dan cetak PDF native (tool yang butuh cetak memakai `core::print::print_html` untuk ekspor HTML lalu buka di browser default).
