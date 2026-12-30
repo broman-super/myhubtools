@@ -1,6 +1,9 @@
+pub mod dak;
+pub mod faktur;
 pub mod latch;
 pub mod meta_insight;
 pub mod panduan;
+pub mod resi;
 
 use dioxus::prelude::*;
 
@@ -187,7 +190,15 @@ impl ToolId {
     }
 
     pub fn is_implemented(self) -> bool {
-        matches!(self, ToolId::Panduan | ToolId::MetaInsight | ToolId::Latch)
+        matches!(
+            self,
+            ToolId::Panduan
+                | ToolId::MetaInsight
+                | ToolId::Latch
+                | ToolId::Faktur
+                | ToolId::Dak
+                | ToolId::ResiGenerator
+        )
     }
 }
 
@@ -217,6 +228,9 @@ pub fn render(tool: ToolId) -> Element {
         ToolId::Panduan => rsx! { panduan::Panduan {} },
         ToolId::MetaInsight => rsx! { meta_insight::MetaInsight {} },
         ToolId::Latch => rsx! { latch::Latch {} },
+        ToolId::Faktur => rsx! { faktur::Faktur {} },
+        ToolId::Dak => rsx! { dak::Dak {} },
+        ToolId::ResiGenerator => rsx! { resi::Resi {} },
         other => rsx! { Placeholder { tool: other } },
     }
 }
@@ -260,15 +274,18 @@ mod tests {
     }
 
     #[test]
-    fn implemented_tools_are_the_wave_one_set() {
+    fn implemented_tools_include_wave_one_and_wave_1b() {
         let done: Vec<ToolId> = TOOLS
             .iter()
             .filter(|t| t.id.is_implemented())
             .map(|t| t.id)
             .collect();
-        assert_eq!(done.len(), 3);
+        assert_eq!(done.len(), 6);
         assert!(done.contains(&ToolId::Panduan));
         assert!(done.contains(&ToolId::MetaInsight));
         assert!(done.contains(&ToolId::Latch));
+        assert!(done.contains(&ToolId::Faktur));
+        assert!(done.contains(&ToolId::Dak));
+        assert!(done.contains(&ToolId::ResiGenerator));
     }
 }

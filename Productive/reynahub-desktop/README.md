@@ -4,22 +4,22 @@ Aplikasi desktop Windows untuk seluruh ReynaHub: satu hub dengan 15 tool (sideba
 kartu beranda + pencarian) yang dibangun bertahap. Web `Productive/Project_develop` tetap
 React/Vite dan tidak diubah; data/endpoint tetap sama.
 
-## Status tool (Gelombang 1a)
+## Status tool (Gelombang 1a + 1b)
 
 | Tool | Grup | Status |
 |---|---|---|
 | Panduan Pengoperasian | Dokumen | Selesai (UI native statis) |
 | Meta Insight Dashboard | Analitik | Selesai (impor CSV, KPI, temuan, grafik, tabel, simpan lokal) |
 | LATCH Web Link | Dokumen | Selesai (baca/tambah/edit/hapus link & kategori via Supabase + PIN admin) |
+| Faktur Penjualan | Dokumen | Selesai (katalog Supabase read-only, hitung PPN/diskon/ongkir, preview & cetak HTML A4) |
+| Form Pengajuan DAK | Dokumen | Selesai (form Qardh/Murabahah, kalkulasi cicilan, preview & cetak HTML A4) |
+| Resi Generator | Operasional | Selesai (katalog produk tertanam, label 100x150mm, multi-halaman, preview & cetak HTML) |
 | Analytic Dashboard | Analitik | Belum (gelombang berikutnya) |
 | NWB Analytics | Analitik | Belum (gelombang berikutnya) |
-| Resi Generator | Operasional | Belum (gelombang berikutnya) |
 | Pendataan Paket | Operasional | Belum (gelombang berikutnya) |
 | Retur Tracker | Operasional | Belum (gelombang berikutnya) |
 | SPPD Toolbox | Dokumen | Belum (gelombang berikutnya) |
-| Faktur Penjualan | Dokumen | Belum (gelombang berikutnya) |
 | PDFM Merger | Dokumen | Belum (gelombang berikutnya) |
-| Form Pengajuan DAK | Dokumen | Belum (gelombang berikutnya) |
 | TaskSpace | Tim | Belum (gelombang berikutnya) |
 | RND Roadmap Tracker | Tim | Belum (gelombang berikutnya) |
 | Activity Tracker | Tim | Belum (gelombang berikutnya) |
@@ -134,6 +134,29 @@ tips, dan catatan desain. Tanpa backend.
 - Keamanan PIN: PIN admin adalah kontrol tulis RLS di backend (`latch_can_write`), bukan
   rahasia yang tertanam di aplikasi. Sama seperti web, siapa pun yang tahu PIN dapat menulis.
 
+## Tools gelombang 1b
+
+### Faktur Penjualan
+- Form data penjual (default Supersub: nama/alamat/HP, NPWP opsional), data pembeli, nomor faktur otomatis `INV-YYYYMMDD-NNNN` (tanggal WIB + counter harian di `%APPDATA%\ReynaHub\faktur-seq-<YYYYMMDD>.txt`, bisa diedit/Auto), status Terbit/Dibayar, tanggal, jatuh tempo (+14 hari), catatan, ongkir.
+- Katalog produk & harga dibaca **read-only** dari Supabase `faktur_produk?select=*&harga=gt.0` memakai URL/anon key yang sama dengan web; saat loading/error tampil status + tombol "Coba lagi", dan item tetap bisa diketik manual (katalog kosong). Tidak ada penulisan ke Supabase.
+- Item: produk (datalist katalog atau nama bebas), qty, satuan, harga (otomatis dari katalog; `harga_asli` mengisi diskon %), diskon % (bisa diubah), jumlah; tambah/hapus baris.
+- Rumus sama dengan web: `jumlah = round(qty * harga * (1 - diskon/100))`, `subtotal = Σ jumlah`, `PPN 11% = round(subtotal * 11%)`, `total = subtotal + ppn + ongkir` (ongkir negatif jadi 0; diskon 0–100). Diskon otomatis = `(harga_asli - harga) / harga_asli * 100` 1 desimal (5.1% / 14.9%).
+- Preview A4 di panel kanan, validasi nomor faktur/pembeli/minimal 1 item/harga > 0, tombol "Simpan PDF / Cetak" mengekspor HTML A4 (semua teks pengguna di-escape) ke `%APPDATA%\ReynaHub\print\Faktur-<no>.html` lalu membuka browser default.
+- Simplifikasi: riwayat faktur lokal/cloud (`invoiceHistory`, `faktur_penjualan`), draft otomatis, upload/preset logo kop, bulk edit, dan modal kelola harga belum dibawa. Cetak PDF memakai dialog cetak browser.
+
+### Form Pengajuan DAK
+- Form Data Diri Pemohon (nama, entitas, jabatan, no. telp format `08XX-XXXX-XXXX`, alamat), pilihan jenis Qardh / Murabahah, rincian Qardh (nominal, tenor maks 3 bulan, estimasi cicilan) dan Murabahah (nama barang, spesifikasi, harga, margin 8%, total pembiayaan, tenor maks 6 bulan, estimasi cicilan), bagian verifikasi pengelola (rasio Aman/Tidak Aman, rekomendasi Disetujui/Ditolak/Ditunda, catatan), tanggal pengajuan, dan nama penanda tangan.
+- Rumus: Qardh `cicilan = nominal / tenor` (maks 3); Murabahah `margin = harga * 8%`, `total = harga + margin`, `cicilan = total / tenor` (maks 6). Tenor kosong/0 dianggap 1; validasi menolak nominal/harga ≤ 0, tenor di luar batas, dan data wajib kosong.
+- Preview A4 dan "Cetak / Simpan PDF" mengekspor dokumen HTML A4 (teks pengguna di-escape, kedua bagian Qardh/Murabahah tercetak dengan bagian terpilih terisi) ke `%APPDATA%\ReynaHub\print\Form-DAK-<nama>.html` lalu membuka browser default.
+- Simplifikasi: unggah lampiran foto/gambar belum ada (dokumen dicetak tanpa lampiran); `alert` bawaan diganti pesan di dalam aplikasi.
+
+### Resi Generator
+- Ekspedisi JNE/POS/J&T/J&T Cargo/Baraka/Ojol dan layanan Reguler/Instant/Next Day/Cargo/Eco. Mode pengirim default terkunci (Supersub) atau reseller manual (nama, HP, alamat).
+- Data penerima (nama, HP, alamat, berat), catatan tambahan, dan baris produk dengan datalist pencarian dari katalog `Productive/resi-generator/products.json` yang ditanam di biner (`include_str!`, 390 produk); memilih nama mengisi SKU otomatis, qty bisa diubah, tambah/hapus baris.
+- Validasi: nama/alamat penerima wajib, nama/alamat pengirim wajib di mode reseller, minimal 1 produk; nomor HP disaring ke angka, `+`, `-` saat diketik.
+- Label HTML 100x150mm mengikuti `buildResiHTML`/`pageHtml` web: potongan halaman pertama 7 produk dan lanjutan 15 produk, header pengirim/penerima/tanggal/berat, tabel produk, catatan, footer; semua teks pengguna di-escape. Preview di panel kanan dan tombol "Preview & Cetak" mengekspor HTML ke `%APPDATA%\ReynaHub\print\Resi-<ekspedisi>-<tanggal>.html` lalu membuka browser.
+- Simplifikasi: logo gambar perusahaan/ekspedisi tidak ditanam (memakai teks "SUPERSUB" dan nama ekspedisi seperti fallback web; mode reseller memakai ikon paket SVG); persistensi draft `resiFormState`/tombol "Isi Lagi" belum ada.
+
 ## Catatan token & kredensial
 
 `src/config.rs` menyalin nilai publik dari `Productive/Project_develop/src/config.js` dan
@@ -144,6 +167,7 @@ baru atau menganggap token ini kontrol akses.
 
 ## Non-goal gelombang ini
 
-Tool selain 3 di atas, upload foto/Storage, template, share link publik, notifikasi OS,
-multi-window, auto-update, konversi Office, dan cetak PDF native (tool yang butuh cetak akan
-memakai `core::print::print_html` untuk ekspor HTML lalu buka di browser default).
+Tool selain 6 di atas, upload foto/Storage, riwayat faktur cloud, upload logo/lampiran,
+template, share link publik, notifikasi OS, multi-window, auto-update, konversi Office, dan
+cetak PDF native (tool yang butuh cetak memakai `core::print::print_html` untuk ekspor HTML
+lalu buka di browser default).

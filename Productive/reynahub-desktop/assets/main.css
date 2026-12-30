@@ -2273,3 +2273,239 @@ textarea:focus-visible,
   margin-top: auto;
   padding-top: 4px;
 }
+
+/* ---------- Tool dokumen: Faktur, Form DAK, Resi ---------- */
+.tool-doc {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.doc-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 1050px) {
+  .doc-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.doc-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.doc-preview-col {
+  position: sticky;
+  top: 76px;
+}
+
+@media (max-width: 1050px) {
+  .doc-preview-col {
+    position: static;
+  }
+}
+
+.doc-card {
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.doc-card-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-foreground);
+}
+
+.doc-inline {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.doc-inline .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.doc-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.doc-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.doc-notice.ok {
+  border-color: color-mix(in srgb, var(--success) 35%, var(--border));
+  color: var(--success);
+}
+
+.doc-notice.err {
+  border-color: color-mix(in srgb, var(--destructive) 35%, var(--border));
+  color: var(--destructive);
+}
+
+.doc-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--muted);
+  font-size: 13px;
+}
+
+.doc-summary-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.doc-summary-row.total {
+  border-top: 1px dashed var(--border);
+  padding-top: 6px;
+  font-weight: 700;
+}
+
+.doc-preview {
+  width: 100%;
+  height: 720px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: #ffffff;
+}
+
+.doc-preview.resi-preview {
+  height: 640px;
+}
+
+.doc-locked-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.doc-locked-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  background: var(--muted);
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  align-self: flex-start;
+}
+
+.doc-locked {
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.doc-locked-area {
+  min-height: 62px;
+}
+
+.doc-chip-gap {
+  margin-top: 2px;
+}
+
+.faktur-item-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 620px;
+}
+
+.faktur-item-table th {
+  text-align: left;
+  font-size: 11px;
+  color: var(--muted-foreground);
+  font-weight: 600;
+  padding: 4px 4px 6px;
+  white-space: nowrap;
+}
+
+.faktur-item-table th.num,
+.faktur-item-table td.num {
+  text-align: right;
+}
+
+.faktur-item-table td {
+  padding: 3px 4px;
+  vertical-align: top;
+}
+
+.faktur-item-table td:nth-child(1) {
+  min-width: 170px;
+}
+
+.faktur-item-table td:nth-child(2) {
+  width: 64px;
+}
+
+.faktur-item-table td:nth-child(3) {
+  width: 72px;
+}
+
+.faktur-item-table td:nth-child(4) {
+  width: 104px;
+}
+
+.faktur-item-table td:nth-child(5) {
+  width: 76px;
+}
+
+.faktur-item-table .input {
+  height: 30px;
+  padding: 0 7px;
+  font-size: 12px;
+}
+
+.faktur-jumlah {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  padding-top: 8px;
+}
+
+.resi-produk-head,
+.resi-produk-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px 74px 62px;
+  gap: 6px;
+  align-items: center;
+}
+
+.resi-produk-row .input {
+  height: 32px;
+  padding: 0 8px;
+  font-size: 12px;
+}
