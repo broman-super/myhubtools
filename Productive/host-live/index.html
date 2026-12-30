@@ -1205,7 +1205,7 @@
     let saving = false;
     let lastLoadAt = 0;
     let page = 'dashboard';
-    let filters = { from: C.dateShift(C.today(), -29), to: C.today(), host: '', platform: '' };
+    let filters = defaultFilters();
     let d = null;
     let step = 0;
     let toastTimer;
@@ -1245,6 +1245,11 @@
       }
       const days = id === '7d' ? 7 : id === '90d' ? 90 : 30;
       return { from: C.dateShift(t, -(days - 1)), to: t };
+    }
+
+    function defaultFilters() {
+      const y = C.dateShift(C.today(), -1);
+      return { from: y, to: y, host: '', platform: '' };
     }
 
     function currentPresetId() {
@@ -1894,8 +1899,9 @@
         step = 0;
         try { localStorage.removeItem(DRAFT); }
         catch (removeErr) { console.warn('Host Live: gagal menghapus draf lokal', removeErr); }
-        filters = { from: C.dateShift(C.today(), -29), to: C.today(), host: '', platform: '' };
+        filters = defaultFilters();
         if (saved.date < filters.from) filters.from = saved.date;
+        if (saved.date > filters.to) filters.to = saved.date;
         dbStatus = 'ready';
         dbError = '';
         nav('reports');
@@ -2041,7 +2047,7 @@
           render();
           break;
         case 'reset':
-          filters = { from: C.dateShift(C.today(), -29), to: C.today(), host: '', platform: '' };
+          filters = defaultFilters();
           render();
           break;
         case 'cancel':

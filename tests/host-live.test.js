@@ -382,6 +382,7 @@ const change = (id, value, checked) => events.change({ target: { id, value, chec
 const htmlMain = () => doc.querySelector('#main').innerHTML;
 const q = sel => doc.querySelector(sel);
 const DRAFT_KEY = 'reynahub.hostlive.draft.v1';
+const kemarin = core.dateShift(core.today(), -1);
 
 ok(/Belum ada sesi/.test(htmlMain()), 'awal: dashboard kosong');
 ok(tabs.find(t => t.dataset.nav === 'dashboard').getAttribute('aria-current') === 'page', 'tab aktif awal = dashboard');
@@ -393,7 +394,7 @@ ok(!/reynahub\.hostlive\.reports\.v1/.test(appSrc), 'db: laporan tidak lagi disi
 
 click('demo');
 ok(/Data contoh sintetis/.test(htmlMain()), 'demo: label data contoh tampil');
-ok(/>12<\/strong>/.test(htmlMain()), 'demo: 12 sesi di KPI');
+ok(/>2<\/strong>/.test(htmlMain()), 'demo: 2 sesi kemarin di KPI (default Kemarin)');
 eq(q('#mode').textContent, 'Data contoh', 'demo: pill mode berubah');
 click('demo');
 ok(/Belum ada sesi/.test(htmlMain()), 'keluar demo: kembali kosong');
@@ -403,6 +404,10 @@ ok(/Isi laporan harian/.test(htmlMain()), 'form: judul tampil');
 click('next');
 ok(/Pilih nama host/.test(q('#error').textContent), 'form: validasi host wajib');
 click('', { host: 'Chika' });
+clickDate('wizard-date-trigger');
+clickDate('', { day: kemarin });
+clickDate('', { rangeApply: '1' });
+eq(JSON.parse(store.get(DRAFT_KEY)).data.date, kemarin, 'form: tanggal diset ke kemarin via date picker');
 input('start', '10:00');
 input('hours', '1');
 click('next');
@@ -488,9 +493,9 @@ ok(/0 laporan/.test(htmlMain()), 'filter: platform tanpa laporan');
 click('reset');
 ok(/1 laporan/.test(htmlMain()), 'filter: reset platform');
 
-// Pemilih rentang tanggal: trigger, preset, dua kalender, custom, terapkan.
+// Pemilih rentang tanggal: default Kemarin, preset, dua kalender, custom, terapkan.
 const hariIni = core.today();
-ok(/range-trigger-label">30 hari</.test(htmlMain()), 'tanggal: default 30 hari di trigger');
+ok(/range-trigger-label">Kemarin</.test(htmlMain()), 'tanggal: default Kemarin di trigger');
 ok(/<div class="field range-picker">/.test(htmlMain()), 'tanggal: filter memakai range picker');
 ok(!/id="from"|id="to"/.test(htmlMain()), 'tanggal: dua input date lama sudah diganti');
 
@@ -501,18 +506,18 @@ let popHtml = q('#range-popup').innerHTML;
   ok(popHtml.includes('>' + label + '</button>'), 'tanggal: opsi ' + label + ' tersedia'));
 ok((popHtml.match(/class="cal-month"/g) || []).length === 2, 'tanggal: dua kalender tampil');
 ok(popHtml.includes('class="cal-weekdays"'), 'tanggal: header hari kalender ada');
-ok(popHtml.includes('data-preset="30d" aria-pressed="true"'), 'tanggal: preset aktif 30 hari ditandai');
+ok(popHtml.includes('data-preset="yesterday" aria-pressed="true"'), 'tanggal: preset aktif Kemarin ditandai');
 
 // Batal menutup popup tanpa mengubah filter.
 clickIn('', { rangeCancel: '1' });
 ok(q('#range-popup').hidden === true, 'tanggal: tombol Batal menutup popup');
-ok(/range-trigger-label">30 hari</.test(htmlMain()), 'tanggal: Batal tidak mengubah filter');
+ok(/range-trigger-label">Kemarin</.test(htmlMain()), 'tanggal: Batal tidak mengubah filter');
 
 // Preset Kemarin langsung diterapkan dan menutup popup.
 clickIn('range-trigger');
 clickIn('', { preset: 'yesterday' });
 ok(/range-trigger-label">Kemarin</.test(htmlMain()), 'tanggal: preset Kemarin mengubah trigger');
-ok(/0 laporan/.test(htmlMain()), 'tanggal: filter Kemarin menyaring laporan hari ini');
+ok(/1 laporan/.test(htmlMain()), 'tanggal: filter Kemarin menampilkan laporan kemarin');
 
 // Buka lagi: preset Kemarin aktif; pilih rentang custom di dua kalender.
 clickIn('range-trigger');
@@ -548,12 +553,15 @@ clickIn('', { rangeApply: '1' });
 ok(/range-trigger-label">Custom</.test(htmlMain()), 'tanggal: rentang custom diterapkan');
 ok(/0 laporan/.test(htmlMain()), 'tanggal: filter custom menyaring laporan');
 click('reset');
-ok(/range-trigger-label">30 hari</.test(htmlMain()), 'tanggal: reset kembali ke 30 hari');
+ok(/range-trigger-label">Kemarin</.test(htmlMain()), 'tanggal: reset kembali ke Kemarin');
 ok(/1 laporan/.test(htmlMain()), 'tanggal: reset menampilkan laporan lagi');
 
 // Duplikat sesi ditolak.
 click('', { nav: 'form' });
 click('', { host: 'Chika' });
+clickDate('wizard-date-trigger');
+clickDate('', { day: kemarin });
+clickDate('', { rangeApply: '1' });
 input('start', '10:00');
 input('hours', '1');
 click('next');
@@ -612,7 +620,6 @@ ok((singleHtml.match(/class="cal-month"/g) || []).length === 1, 'wizard: satu ka
 ok(singleHtml.includes('class="cal-weekdays"'), 'wizard: header hari ada');
 ok(singleHtml.includes('is-today'), 'wizard: tanggal hari ini ditandai');
 ok(singleHtml.includes('disabled'), 'wizard: tanggal masa depan dinonaktifkan');
-const kemarin = core.dateShift(core.today(), -1);
 clickDate('', { day: kemarin });
 singleHtml = q('#wizard-date-popup').innerHTML;
 ok(/is-start/.test(singleHtml) && /is-end/.test(singleHtml), 'wizard: tanggal terpilih ditandai');

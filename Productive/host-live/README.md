@@ -9,7 +9,7 @@ Laporan sesi live Supersub untuk host **Chika** dan **Allyssa** di platform **Ti
 
 ## Fitur
 
-- **Ringkasan:** 4 KPI (sesi, penjualan, penonton, produk), tren penjualan 14 tanggal, per platform, performa host, interaksi, laporan terbaru, kendala terbaru; filter host/platform (dropdown kustom) dan pemilih rentang tanggal (preset Hari ini, Kemarin, 7 hari, 30 hari, 90 hari, Custom dengan dua kalender).
+- **Ringkasan:** 4 KPI (sesi, penjualan, penonton, produk), tren penjualan 14 tanggal, per platform, performa host, interaksi, laporan terbaru, kendala terbaru; filter host/platform (dropdown kustom) dan pemilih rentang tanggal dengan **default Kemarin** (preset Hari ini, Kemarin, 7 hari, 30 hari, 90 hari, Custom dengan dua kalender).
 - **Riwayat laporan:** tabel sesi, filter yang sama, detail, edit, ekspor CSV (Excel), cetak/PDF.
 - **Isi laporan:** wizard 5 langkah (Identitas → TikTok → Shopee → Kendala → Review), host Chika/Allyssa, tanggal via date picker tunggal dan jam WIB, durasi jam/menit/detik, checkbox aktif per platform, metrik opsional kecuali total penonton pada platform aktif, draf otomatis.
 - **Data contoh:** 12 sesi sintetis berlabel, tidak disimpan dan tidak pernah dikirim ke Supabase; keluar dari data contoh untuk mengisi laporan.
