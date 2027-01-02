@@ -4020,6 +4020,53 @@ border-color: var(--accent);
       return [r, g, b];
     }
 
+    // Normalisasi judul campaign untuk pengelompokan lintas tanggal
+    // (spasi ganda/newline dianggap sama, case-insensitive).
+    function normCampaignTitle_(title) {
+      return String(title || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    }
+
+    // Kelompokkan campaign yang sama (judul sama) di tanggal berbeda menjadi
+    // SATU grup; item di dalam grup diurutkan berdasarkan tanggal.
+    function groupCampaignsByTitle_(items) {
+      var groups = {}, order = [];
+      (items || []).forEach(function(item) {
+        if (!item || item.type !== 'campaign') return;
+        var key = normCampaignTitle_(item.title || item.nama);
+        if (!key) return;
+        if (!groups[key]) {
+          groups[key] = {
+            key: key,
+            title: item.title || item.nama || '',
+            color: item.color || '#6366f1',
+            description: item.description || item.deskripsi || '',
+            items: []
+          };
+          order.push(key);
+        }
+        groups[key].items.push(item);
+      });
+      order.forEach(function(key) {
+        groups[key].items.sort(function(a, b) { return String(a.date || '').localeCompare(String(b.date || '')); });
+      });
+      return order.map(function(key) { return groups[key]; });
+    }
+
+    // Daftar rentang tanggal unik dari beberapa instance campaign (dedupe start+end).
+    function campaignDateRanges_(items) {
+      var seen = {}, out = [];
+      (items || []).slice().sort(function(a, b) { return String(a.date || '').localeCompare(String(b.date || '')); }).forEach(function(it) {
+        var start = String(it.date || '').slice(0, 10);
+        if (!start) return;
+        var end = String(it.enddate || it.date || '').slice(0, 10) || start;
+        var key = start + '|' + end;
+        if (seen[key]) return;
+        seen[key] = 1;
+        out.push({ start: start, end: end });
+      });
+      return out;
+    }
+
     function resetTimelineZoom() {
       S.timelineZoom = 0;
       renderTimeline();
@@ -4128,7 +4175,7 @@ border-color: var(--accent);
       // Grid timeline tetap padat: satu baris per judul+tipe (seperti sebelumnya).
       var pGroups = {}, pOrder = [];
       items.forEach(function(item) {
-        var gkey = (item.type || 'task') + '|' + String(item.title || '').trim().toLowerCase();
+        var gkey = (item.type || 'task') + '|' + normCampaignTitle_(item.title);
         if (!pGroups[gkey]) { pGroups[gkey] = { title: item.title || '', items: [] }; pOrder.push(gkey); }
         pGroups[gkey].items.push(item);
       });
@@ -4173,23 +4220,13 @@ border-color: var(--accent);
         rows += '<div class="p-label">' + label + '</div><div class="p-track">' + sunMarkers + bars + '</div>';
       });
 
-      // Legend dipadatkan: satu kartu per judul+deskripsi (campaign) / judul+tipe (lainnya).
+      // Legend dipadatkan: satu kartu per judul campaign (semua tanggal digabung) /
+      // judul+tipe untuk non-campaign. Jangan duplikat kartu untuk campaign yang sama.
       let leg = '';
-      var campGroups = {}, campOrder = [];
-      items.forEach(function(item) {
-        if (item.type === 'campaign') {
-          var ckey = (item.title || '').trim().toLowerCase() + '|||' + (item.description || '').trim().toLowerCase();
-          if (!campGroups[ckey]) { campGroups[ckey] = { title: item.title || '', color: item.color || '#6366f1', description: item.description || '', items: [] }; campOrder.push(ckey); }
-          campGroups[ckey].items.push(item);
-        }
-      });
-      campOrder.forEach(function(ckey) {
-        var g = campGroups[ckey];
+      groupCampaignsByTitle_(items).forEach(function(g) {
         if (isTikTokItem_(g)) g.color = TT_COLOR;
-        var sorted = g.items.slice().sort(function(a, b) { return String(a.date).localeCompare(String(b.date)); });
-        var datesHtml = sorted.map(function(it) {
-          var start = it.date || '', end = it.enddate || it.date || '';
-          var dr = start !== end ? formatShortDate(start) + ' → ' + formatShortDate(end) : formatShortDate(start);
+        var datesHtml = campaignDateRanges_(g.items).map(function(r) {
+          var dr = r.start !== r.end ? formatShortDate(r.start) + ' → ' + formatShortDate(r.end) : formatShortDate(r.start);
           return '<span style="background:#f1f5f9;padding:2px 4px;border-radius:var(--radius-xs);margin-right:4px;display:inline-block;margin-bottom:2px;border:1px solid #e2e8f0;color:#475569;">' + ICONS.calendar + ' ' + dr + '</span>';
         }).join('');
         var title = esc(g.title) + (g.items.length > 1 ? ' ×' + g.items.length : '');
@@ -4199,7 +4236,7 @@ border-color: var(--accent);
       var nonGroups = {}, nonOrder = [];
       items.forEach(function(item) {
         if (item.type !== 'campaign') {
-          var nkey = (item.type || 'task') + '|' + String(item.title || item.nama || '').trim().toLowerCase();
+          var nkey = (item.type || 'task') + '|' + normCampaignTitle_(item.title || item.nama);
           if (!nonGroups[nkey]) { nonGroups[nkey] = { title: item.title || item.nama || 'Tanpa Judul', color: item.color || '#6366f1', items: [] }; nonOrder.push(nkey); }
           nonGroups[nkey].items.push(item);
         }
@@ -4208,9 +4245,9 @@ border-color: var(--accent);
         var g = nonGroups[nkey];
         var f = g.items[0];
         var sorted = g.items.slice().sort(function(a, b) { return String(a.date).localeCompare(String(b.date)); });
-        var dr = sorted.map(function(it) {
-          var base = it.enddate && it.enddate !== it.date ? formatShortDate(it.date) + ' → ' + formatShortDate(it.enddate) : formatShortDate(it.date);
-          if (it.type === 'reminder') base = dayName_(it.date) + ' - ' + base;
+        var dr = campaignDateRanges_(sorted).map(function(r) {
+          var base = r.end && r.end !== r.start ? formatShortDate(r.start) + ' → ' + formatShortDate(r.end) : formatShortDate(r.start);
+          if (f.type === 'reminder') base = dayName_(r.start) + ' - ' + base;
           return base;
         }).join(' · ');
         var tags = f.tag ? ' &nbsp;#' + esc(f.tag).replace(/,/g, ' #') : '';
@@ -5047,9 +5084,29 @@ border-color: var(--accent);
          '<button class="btn btn-ghost btn-detail" onclick="' + editFn + '">Ubah</button>' +
          '<button class="btn btn-ghost btn-detail" onclick="duplicateTask(\'' + (t.id || '') + '\')">Duplikat</button>' +
          '</div></div>' + orgHtml +
-         '<div class="dd-date">' + ICONS.calendar + ' ' + formatShortDate(t.date) + (t.enddate && t.enddate !== t.date ? ' → ' + formatShortDate(t.enddate) : '') + '</div>' +
+         buildDetailDateHtml_(t) +
          '<div class="detail-desc dd-body">' + (descHtml_(t.description) || '<span class="empty-em">Tanpa deskripsi.</span>') + '</div>' +
          subsDetailHtml_(t);
+    }
+
+    // Tanggal pada panel detail: campaign dengan judul sama digabung semua tanggalnya
+    // (satu chip per rentang tanggal unik), sedangkan item lain tetap satu tanggal.
+    function buildDetailDateHtml_(t) {
+      if (t.type === 'campaign') {
+        var ckey = normCampaignTitle_(t.title || t.nama);
+        var siblings = (S.tasks || []).filter(function(x) {
+          return x.type === 'campaign' && normCampaignTitle_(x.title || x.nama) === ckey;
+        });
+        if (siblings.length > 1) {
+          var ranges = campaignDateRanges_(siblings);
+          var chips = ranges.map(function(r) {
+            var label = r.start !== r.end ? formatShortDate(r.start) + ' → ' + formatShortDate(r.end) : formatShortDate(r.start);
+            return '<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:var(--radius-full);background:var(--surface-alt);border:1px solid var(--border);font-size:10px;font-weight:600;">' + ICONS.calendar + ' ' + label + '</span>';
+          }).join('');
+          return '<div class="dd-date" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;">' + chips + '<span class="sub-10" style="margin-left:2px;">' + siblings.length + ' jadwal</span></div>';
+        }
+      }
+      return '<div class="dd-date">' + ICONS.calendar + ' ' + formatShortDate(t.date) + (t.enddate && t.enddate !== t.date ? ' → ' + formatShortDate(t.enddate) : '') + '</div>';
     }
 
     // ── Ulangi: perhitungan tanggal murni tanpa DOM - dipakai jalur Task/Campaign & Event/Reminder ──
@@ -5749,29 +5806,23 @@ border-color: var(--accent);
         for (let i = 0; i < 42; i++) { if (days[i] >= s && days[i] <= e) slots[days[i]][slot] = t; }
       });
 
-      // Group campaigns by title + description
-      const groupedCampaigns = {};
-      visibleCampaigns.forEach(t => {
-        const key = (t.title || '').trim().toLowerCase() + '|||' + (t.description || '').trim().toLowerCase();
-        const isTT = isTikTokItem_(t);
-        const gColor = isTT ? TT_COLOR : (t.color || '#6366f1');
-        if (isTT) { t.color = TT_COLOR; t.warna = TT_COLOR; }
-        if (!groupedCampaigns[key]) {
-          groupedCampaigns[key] = { title: t.title || '', color: gColor, description: t.description || '', dates: [] };
-        } else if (isTT) {
-          groupedCampaigns[key].color = TT_COLOR;
-        }
-        groupedCampaigns[key].dates.push({ start: t.date, end: t.enddate || t.date });
+      // Group campaigns by judul yang dinormalisasi (tanggal beda tetap satu kartu)
+      const uniqueCampaigns = groupCampaignsByTitle_(visibleCampaigns).map(function(g) {
+        var isTT = isTikTokItem_(g);
+        var dates = campaignDateRanges_(g.items);
+        return {
+          title: g.title,
+          key: g.key,
+          color: isTT ? TT_COLOR : (g.color || '#6366f1'),
+          description: g.description,
+          dates: dates,
+          dateLabels: dates.map(function(d) {
+            const d1 = parseInt(d.start.split('-')[2], 10);
+            const d2 = d.end !== d.start ? parseInt(d.end.split('-')[2], 10) : null;
+            return d2 ? `${d1} → ${d2}` : `${d1}`;
+          })
+        };
       });
-       const uniqueCampaigns = Object.values(groupedCampaigns).map(g => {
-        g.dates.sort((a, b) => a.start.localeCompare(b.start));
-        g.dateLabels = g.dates.map(d => {
-          const d1 = parseInt(d.start.split('-')[2], 10);
-          const d2 = d.end !== d.start ? parseInt(d.end.split('-')[2], 10) : null;
-          return d2 ? `${d1} → ${d2}` : `${d1}`;
-        });
-       return g;
-        });
         // Kunci warna TikTok sebelum grid + daftar digambar
         uniqueCampaigns.forEach(function(g){
           if (isTikTokItem_(g)) g.color = TT_COLOR;
@@ -5794,11 +5845,10 @@ border-color: var(--accent);
         });
         const shapeKeyMap = {};
         uniqueCampaigns.forEach(g => {
-          const key = (g.title || '').trim().toLowerCase() + '|||' + (g.description || '').trim().toLowerCase();
-          shapeKeyMap[key] = g;
+          shapeKeyMap[normCampaignTitle_(g.title)] = g;
         });
         visibleCampaigns.forEach(ct => {
-          const key = ((ct.title || ct.nama) || '').trim().toLowerCase() + '|||' + ((ct.description) || '').trim().toLowerCase();
+          const key = normCampaignTitle_(ct.title || ct.nama);
           const match = shapeKeyMap[key];
           if (match) {
             ct.colorNum = match.colorNum;

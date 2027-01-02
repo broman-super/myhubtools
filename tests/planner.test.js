@@ -38,7 +38,7 @@ const S = {
   reminders: [{ nama: 'R1', mulai: '2026-02-04' }]
 };
 
-const NAMES = ['pad', 'dateStr', 'normDate', 'formatShortDate', 'esc', 'isCampaignLike', 'hexToRgbArr', 'sortByUrutan', 'normalizeAll_', 'getWeekNumber', 'shareSlugFromHash', 'descHtml_', 'descPlain_', 'taskAgeDays_'];
+const NAMES = ['pad', 'dateStr', 'normDate', 'formatShortDate', 'esc', 'isCampaignLike', 'hexToRgbArr', 'sortByUrutan', 'normalizeAll_', 'getWeekNumber', 'shareSlugFromHash', 'descHtml_', 'descPlain_', 'taskAgeDays_', 'normCampaignTitle_', 'groupCampaignsByTitle_', 'campaignDateRanges_'];
 const code = NAMES.map(n => extractFn(src, n)).join('\n');
 const f = new Function('MONTHS_ID', 'CHANNELS', 'S', code + '\nreturn { ' + NAMES.join(', ') + ' };')(MONTHS_ID, CHANNELS, S);
 
@@ -104,6 +104,24 @@ eq(f.taskAgeDays_(_isoOffset(-30)), 30, 'taskAgeDays_ 30 hari');
 eq(f.taskAgeDays_(_isoOffset(0)), 0, 'taskAgeDays_ hari ini');
 eq(f.taskAgeDays_(_isoOffset(5)), -5, 'taskAgeDays_ tanggal masa depan negatif');
 eq(f.taskAgeDays_(''), null, 'taskAgeDays_ tanpa tanggal');
+
+// Grup campaign lintas tanggal (judul sama = satu grup; tanggal unik)
+eq(f.normCampaignTitle_('  TT |  LIVE   Festival '), 'tt | live festival', 'normCampaignTitle_ rapikan spasi & case');
+const campItems = [
+  { id: 'c1', type: 'campaign', title: 'TT | LIVE Festival', description: 'Periode 5 Jan', date: '2027-01-05', enddate: '2027-01-05' },
+  { id: 'c2', type: 'campaign', title: 'tt |  live festival', description: 'Periode 12 Jan', date: '2027-01-12', enddate: '2027-01-12' },
+  { id: 'c3', type: 'campaign', title: 'TT | LIVE Festival', description: 'Periode 12 Jan', date: '2027-01-12', enddate: '2027-01-12' },
+  { id: 'c4', type: 'campaign', title: 'SP | RABU SERU', description: 'Diskon', date: '2027-01-06', enddate: '2027-01-06' },
+  { id: 't1', type: 'task', title: 'TT | LIVE Festival', description: 'bukan campaign', date: '2027-01-05' }
+];
+const campGroups = f.groupCampaignsByTitle_(campItems);
+eq(campGroups.length, 2, 'groupCampaignsByTitle_ gabung judul campaign sama lintas tanggal');
+eq(campGroups[0].key, 'tt | live festival', 'groupCampaignsByTitle_ key ternormalisasi');
+eq(campGroups[0].items.map(x => x.id), ['c1', 'c2', 'c3'], 'groupCampaignsByTitle_ urut tanggal & abaikan non-campaign');
+eq(f.campaignDateRanges_(campGroups[0].items), [{ start: '2027-01-05', end: '2027-01-05' }, { start: '2027-01-12', end: '2027-01-12' }], 'campaignDateRanges_ unik per rentang tanggal');
+eq(f.campaignDateRanges_([{ date: '2027-01-12', enddate: '2027-01-15' }, { date: '2027-01-12', enddate: '2027-01-15' }, { date: '2027-01-12', enddate: '2027-01-13' }]), [{ start: '2027-01-12', end: '2027-01-15' }, { start: '2027-01-12', end: '2027-01-13' }], 'campaignDateRanges_ dedupe rentang sama');
+eq(/printTimelineView[\s\S]*groupCampaignsByTitle_/.test(html), true, 'printTimelineView memakai groupCampaignsByTitle_');
+eq(/buildDetailDateHtml_[\s\S]*campaignDateRanges_/.test(html), true, 'detail campaign memakai campaignDateRanges_');
 
 // RH-06: cache hari libur per tahun (tahan offline) + fetch ditunggu pastikanLibur_
 const LIBUR_FNS = ['pad', 'parseDateOnly_', 'ymd_', 'isHariLibur_', 'nextHariKerja_', 'selisihHari_', 'tanggalPlus_', 'fetchHolidays', 'pastikanLibur_', 'geserRepsLibur_'];
